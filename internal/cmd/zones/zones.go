@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Package zones provides CLI commands for managing DNS zones in Poweradmin.
 // Available subcommands: list, get, create, delete, export, import, metadata, dnssec.

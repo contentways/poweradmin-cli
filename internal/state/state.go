@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Package state holds the global runtime state passed to all CLI commands.
 // It provides access to the Poweradmin API client and is threaded through

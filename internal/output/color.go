@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Package output provides shared output formatting utilities for the CLI.
 // It supports three output formats: table (default), full and json.

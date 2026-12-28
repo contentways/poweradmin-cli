@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Command poweradmin is the entry point for the Poweradmin CLI.
 // It resolves credentials from three sources in increasing order of precedence:

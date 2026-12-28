@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 package schema
 
 import "github.com/contentways/poweradmin-go/v4/poweradmin"

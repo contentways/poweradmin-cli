@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Package records provides CLI commands for managing DNS records in Poweradmin.
 // Available subcommands: list, create, delete.

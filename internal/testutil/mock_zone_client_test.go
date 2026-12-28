@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // mock_zone_client_test.go exercises every method of MockZoneClient on both
 // its paths: with the corresponding *Fn field set (delegates to it) and
