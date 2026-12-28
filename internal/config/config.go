@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Package config provides configuration loading for the poweradmin CLI.
 // Configuration is read from a YAML file and can be overridden by

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Contentways
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: Apache-2.0
 
 # GoReleaser builds the binary and places it in $TARGETPLATFORM/poweradmin
 # within the build context. We only need to copy it into the final image.
@@ -9,7 +9,7 @@ FROM gcr.io/distroless/static:nonroot
 LABEL org.opencontainers.image.title="poweradmin-cli" \
       org.opencontainers.image.description="CLI for managing Poweradmin DNS" \
       org.opencontainers.image.source="https://github.com/Contentways/poweradmin-cli" \
-      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.vendor="Contentways"
 
 # GoReleaser sets TARGETPLATFORM (e.g. linux/amd64) via docker buildx.

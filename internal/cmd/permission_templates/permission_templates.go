@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Package permission_templates provides CLI commands for managing Poweradmin
 // permission templates via the REST API.

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Package groups provides CLI commands for managing groups in Poweradmin.
 // Available subcommands: list, get, create, update, delete,
