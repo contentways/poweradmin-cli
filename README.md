@@ -381,6 +381,17 @@ poweradmin rrsets list --zone-name example.com --type A
 poweradmin rrsets get --zone-name example.com --name www --type A -o json
 ```
 
+### API keys (unreleased)
+
+Use `poweradmin api-keys` over HTTPS to manage credentials, inspect their
+scope and maintain dedicated permission templates. See the [API key guide](docs/api-keys.md)
+for server prerequisites, secure file storage and scope checks.
+
+```bash
+poweradmin api-keys list
+poweradmin api-keys templates list
+```
+
 ### Users
 
 ```bash

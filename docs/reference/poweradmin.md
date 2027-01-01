@@ -17,6 +17,7 @@ poweradmin is a command-line tool for managing DNS zones and records via the Pow
 
 ### SEE ALSO
 
+* [poweradmin api-keys](poweradmin_api-keys.md)	 - Manage API keys and their permission templates over HTTPS
 * [poweradmin groups](poweradmin_groups.md)	 - Manage Poweradmin groups
 * [poweradmin permission-templates](poweradmin_permission-templates.md)	 - Manage Poweradmin permission templates
 * [poweradmin records](poweradmin_records.md)	 - Manage DNS records

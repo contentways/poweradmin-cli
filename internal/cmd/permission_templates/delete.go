@@ -54,6 +54,18 @@ func NewDeleteCmd(s *state.State) *cobra.Command {
 					return fmt.Errorf("invalid id: %w", err)
 				}
 				tmplName = idStr
+				if !dryRun {
+					current, _, err := client.PermissionTemplate.GetByID(cmd.Context(), tmplID)
+					if err != nil {
+						return fmt.Errorf("failed to verify permission template: %w", err)
+					}
+					if current == nil || current.ID != tmplID {
+						return errors.New("permission template identity not confirmed")
+					}
+					if err := checkWritableType(current.TemplateType); err != nil {
+						return err
+					}
+				}
 			} else {
 				t, _, err := client.PermissionTemplate.GetByName(cmd.Context(), name)
 				if err != nil {
@@ -61,6 +73,11 @@ func NewDeleteCmd(s *state.State) *cobra.Command {
 				}
 				if t == nil {
 					return fmt.Errorf("permission template %q not found", name)
+				}
+				if !dryRun {
+					if err := checkWritableType(t.TemplateType); err != nil {
+						return err
+					}
 				}
 				tmplID = t.ID
 				tmplName = t.Name
@@ -166,6 +183,15 @@ func deleteSelectedTemplates(cmd *cobra.Command, client *state.Client, selected 
 		return nil
 	}
 
+	// Reject the whole selection before deleting any user or group template.
+	for _, t := range selected {
+		if t == nil {
+			return errors.New("unknown permission template")
+		}
+		if err := checkWritableType(t.TemplateType); err != nil {
+			return err
+		}
+	}
 	var summary strings.Builder
 	fmt.Fprintf(&summary, "The following %d permission template(s) will be deleted:\n", len(selected))
 	for _, t := range selected {

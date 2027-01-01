@@ -39,6 +39,7 @@ archives:
       - LICENSE
       - README.md
       - docs/record-changes.md
+      - docs/api-keys.md
       - docs/reference/*.md
 
 dockers_v2:

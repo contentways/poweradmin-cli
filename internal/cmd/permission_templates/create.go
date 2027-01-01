@@ -30,6 +30,9 @@ func NewCreateCmd(s *state.State) *cobra.Command {
 			tmplType, _ := cmd.Flags().GetString("type")
 			permsStr, _ := cmd.Flags().GetStringSlice("permissions")
 
+			if err := checkWritableType(tmplType); err != nil {
+				return err
+			}
 			if interactive {
 				var err error
 
