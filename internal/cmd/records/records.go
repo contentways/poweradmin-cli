@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package records provides CLI commands for managing DNS records in Poweradmin.
-// Available subcommands: list, get, create, update and delete.
+// Available subcommands: list, get, create, update, delete and bulk.
 package records
 
 import (
@@ -24,6 +24,7 @@ func NewRecordsCommand(s *state.State) *cobra.Command {
 		Long:  `Manage DNS records in Poweradmin.`,
 	}
 
+	cmd.AddCommand(NewBulkCmd(s))
 	cmd.AddCommand(NewListCmd(s))
 	cmd.AddCommand(NewCreateCmd())
 	cmd.AddCommand(NewDeleteCmd(s))

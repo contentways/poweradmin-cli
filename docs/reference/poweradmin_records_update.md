@@ -18,6 +18,7 @@ poweradmin records update [flags]
       --disabled           Disable the record
   -h, --help               help for update
       --id string          Record ID (required)
+      --if-match string    Require the quoted RRSet ETag from rrsets get
       --name string        New record name
   -o, --output string      Output format. One of: table|json|yaml (default "table")
       --priority int       New priority (for MX records)

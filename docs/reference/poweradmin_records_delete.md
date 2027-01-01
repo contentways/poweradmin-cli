@@ -16,6 +16,7 @@ poweradmin records delete [flags]
       --dry-run            Show what would be deleted without making changes
   -h, --help               help for delete
       --id string          Record ID (opaque string returned by the API)
+      --if-match string    Require the quoted RRSet ETag from rrsets get
   -i, --interactive        Interactively select records to delete (feature preview)
   -o, --output string      Output format. One of: table|json|yaml (default "table")
   -q, --quiet              Suppress output after deletion

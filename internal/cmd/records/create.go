@@ -121,7 +121,13 @@ func NewCreateCmd() *cobra.Command {
 				return err
 			}
 
-			record, _, err := client.Record.CreateWithComment(cmd.Context(), zoneID, poweradmin.RecordCreateOpts{
+			write := client.Record.CreateWithComment
+			if cmd.Flags().Changed("if-match") {
+				tag, _ := cmd.Flags().GetString("if-match")
+				write = client.RecordWrites.IfMatch(tag).CreateWithComment
+			}
+
+			record, _, err := write(cmd.Context(), zoneID, poweradmin.RecordCreateOpts{
 				Name:      name,
 				Type:      recordType,
 				Content:   content,
@@ -130,7 +136,7 @@ func NewCreateCmd() *cobra.Command {
 				CreatePTR: createPTR,
 			}, comment)
 			if err != nil {
-				return fmt.Errorf("failed to create record: %w", err)
+				return fmt.Errorf("failed to create record: %w", base.WriteError(err))
 			}
 
 			id := record.ID
@@ -187,5 +193,6 @@ func NewCreateCmd() *cobra.Command {
 	cmd.Flags().StringP("output", "o", "table", "Output format. One of: table|json|yaml")
 	cmd.Flags().BoolP("quiet", "q", false, "Only print the ID of the created record")
 	cmd.Flags().BoolP("interactive", "i", false, "Prompt interactively for missing values (feature preview)")
+	cmd.Flags().String("if-match", "", "Require the quoted RRSet ETag from rrsets get")
 	return cmd
 }

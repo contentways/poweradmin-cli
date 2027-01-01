@@ -23,6 +23,7 @@ Manage DNS records in Poweradmin.
 ### SEE ALSO
 
 * [poweradmin](poweradmin.md)	 - CLI for managing Poweradmin DNS
+* [poweradmin records bulk](poweradmin_records_bulk.md)	 - Manage records in one batch
 * [poweradmin records create](poweradmin_records_create.md)	 - Create a DNS record
 * [poweradmin records delete](poweradmin_records_delete.md)	 - Delete a DNS record
 * [poweradmin records get](poweradmin_records_get.md)	 - Get a DNS record by ID
