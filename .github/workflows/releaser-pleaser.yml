@@ -6,18 +6,25 @@ on:
 
 concurrency:
   group: releaser-pleaser
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   releaser-pleaser:
     if: github.repository == 'contentways/poweradmin-cli'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag merged release PRs without publishing empty releases
+        id: tags
+        env:
+          GH_TOKEN: ${{ secrets.RELEASER_PLEASER_TOKEN }}
+        run: scripts/release/tag.sh
       - name: releaser-pleaser
-        uses: apricote/releaser-pleaser@v0.8.0
+        if: steps.tags.outputs.tagged != 'true'
+        uses: apricote/releaser-pleaser@a1ce9493fd3f3abe60f22c37249d257bc10081dc # v0.8.0
         with:
           token: ${{ secrets.RELEASER_PLEASER_TOKEN }}

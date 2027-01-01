@@ -1,6 +1,6 @@
 module github.com/contentways/poweradmin-cli/v3
 
-go 1.26.3
+go 1.26.12
 
 require (
 	github.com/charmbracelet/huh v1.0.0

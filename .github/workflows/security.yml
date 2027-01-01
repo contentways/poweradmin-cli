@@ -1,0 +1,43 @@
+name: Weekly security checks
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Check Go patch level
+        run: scripts/release/check-go.sh
+      - name: Check reachable Go vulnerabilities
+        if: success() || failure()
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  published-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the published stable index without rebuilding it
+        run: |
+          skopeo copy --all --preserve-digests \
+            docker://docker.io/contentwaysorg/poweradmin-cli:latest oci-archive:image.tar
+      - uses: ./.github/actions/scan-image
+        with:
+          archive: image.tar
+          category: published

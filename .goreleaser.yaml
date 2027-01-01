@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://goreleaser.com/static/schema.json
 version: 2
+project_name: poweradmin-cli
 
 before:
   hooks:
@@ -40,36 +41,13 @@ archives:
       - README.md
       - docs/record-changes.md
       - docs/api-keys.md
+      - docs/releases.md
       - docs/reference/*.md
-
-dockers_v2:
-  - images:
-      - "contentwaysorg/poweradmin-cli"
-    tags:
-      - "{{ .Version }}"
-      - "{{ if not .IsNightly }}latest{{ end }}"
-    labels:
-      "org.opencontainers.image.title": "poweradmin-cli"
-      "org.opencontainers.image.description": "CLI for managing Poweradmin DNS"
-      "org.opencontainers.image.source": "https://github.com/Contentways/poweradmin-cli"
-      "org.opencontainers.image.version": "{{ .Version }}"
-      "org.opencontainers.image.revision": "{{ .FullCommit }}"
-      "org.opencontainers.image.licenses": "Apache-2.0"
 
 checksum:
   name_template: "checksums.txt"
   algorithm: sha256
 
-changelog:
-  sort: asc
-  filters:
-    exclude:
-      - "^docs:"
-      - "^test:"
-      - "^chore:"
-
+# The workflow owns the draft, signatures, verification and publication.
 release:
-  draft: false
-  prerelease: auto
-  footer: >-
-    Released by [GoReleaser](https://github.com/goreleaser/goreleaser).
+  disable: true
