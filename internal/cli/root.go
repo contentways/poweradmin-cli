@@ -7,6 +7,7 @@ package cli
 import (
 	"os"
 
+	"github.com/contentways/poweradmin-cli/v3/internal/cmd/apikeys"
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/groups"
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/permission_templates"
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/records"
@@ -72,6 +73,7 @@ func NewRootCommand(s *state.State) *cobra.Command {
 	root.PersistentFlags().BoolP("verbose", "v", false, "Log HTTP requests/responses to stderr for debugging")
 
 	// Register all resource subcommands.
+	root.AddCommand(apikeys.NewCommand())
 	root.AddCommand(zones.NewZonesCommand(s))
 	root.AddCommand(records.NewRecordsCommand(s))
 	root.AddCommand(rrsets.NewCommand(s))

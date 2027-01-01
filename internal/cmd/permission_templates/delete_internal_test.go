@@ -28,8 +28,8 @@ func TestDeleteSelectedTemplatesAllSucceed(t *testing.T) {
 	cmd.SetOut(fx.Stdout)
 
 	selected := []*poweradmin.PermissionTemplate{
-		{ID: 1, Name: "Editors"},
-		{ID: 2, Name: "Viewers"},
+		{TemplateType: "user", ID: 1, Name: "Editors"},
+		{TemplateType: "user", ID: 2, Name: "Viewers"},
 	}
 
 	err := deleteSelectedTemplates(cmd, fx.State.MockClient, selected, false)
@@ -62,9 +62,9 @@ func TestDeleteSelectedTemplatesPartialFailure(t *testing.T) {
 	cmd.SetOut(fx.Stdout)
 
 	selected := []*poweradmin.PermissionTemplate{
-		{ID: 1, Name: "Editors"},
-		{ID: 2, Name: "Viewers"},
-		{ID: 3, Name: "Admins"},
+		{TemplateType: "user", ID: 1, Name: "Editors"},
+		{TemplateType: "user", ID: 2, Name: "Viewers"},
+		{TemplateType: "user", ID: 3, Name: "Admins"},
 	}
 
 	err := deleteSelectedTemplates(cmd, fx.State.MockClient, selected, false)
@@ -126,7 +126,7 @@ func TestDeleteSelectedTemplatesDeclineAbortsWithoutDeleting(t *testing.T) {
 	cmd := &cobra.Command{Use: "test"}
 	cmd.SetOut(fx.Stdout)
 
-	selected := []*poweradmin.PermissionTemplate{{ID: 1, Name: "Editors"}}
+	selected := []*poweradmin.PermissionTemplate{{TemplateType: "user", ID: 1, Name: "Editors"}}
 
 	err := deleteSelectedTemplates(cmd, fx.State.MockClient, selected, false)
 	if err != nil {
@@ -155,8 +155,8 @@ func TestDeleteSelectedTemplatesDryRunMakesNoAPICalls(t *testing.T) {
 	cmd.SetOut(fx.Stdout)
 
 	selected := []*poweradmin.PermissionTemplate{
-		{ID: 1, Name: "Editors"},
-		{ID: 2, Name: "Viewers"},
+		{TemplateType: "user", ID: 1, Name: "Editors"},
+		{TemplateType: "user", ID: 2, Name: "Viewers"},
 	}
 
 	err := deleteSelectedTemplates(cmd, fx.State.MockClient, selected, true)
@@ -176,5 +176,46 @@ func TestDeleteSelectedTemplatesDryRunMakesNoAPICalls(t *testing.T) {
 	}
 	if !strings.Contains(out, "No changes made") {
 		t.Errorf("expected 'No changes made' confirmation, got:\n%s", out)
+	}
+}
+
+func TestRejectDedicatedTemplateMutations(t *testing.T) {
+	key := &poweradmin.PermissionTemplate{ID: 9, Name: "key", TemplateType: poweradmin.PermissionTemplateAPIKey}
+	mock := &testutil.MockPermissionTemplateClient{
+		GetByIDFn: func(context.Context, int) (*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
+			return key, nil, nil
+		},
+		GetByNameFn: func(context.Context, string) (*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
+			return key, nil, nil
+		},
+		CreateFn: func(context.Context, poweradmin.PermissionTemplateOpts) (*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
+			t.Fatal("unexpected create")
+			return nil, nil, nil
+		},
+		UpdateFn: func(context.Context, int, poweradmin.PermissionTemplateOpts) (*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
+			t.Fatal("unexpected update")
+			return nil, nil, nil
+		},
+		DeleteFn: func(context.Context, int) (*poweradmin.Response, error) {
+			t.Fatal("unexpected delete")
+			return nil, nil
+		},
+	}
+	fx := testutil.NewFixtureWithAllMocks(t, nil, nil, nil, nil, mock)
+	for _, args := range [][]string{
+		{"create", "--type", "api_key", "--name", "test"},
+		{"update", "--id", "9", "--new-name", "x"},
+		{"update", "--id", "1", "--type", "api_key"},
+		{"delete", "--id", "9", "--yes"},
+		{"delete", "--name", "key", "--yes"},
+	} {
+		if err := fx.Run(NewPermissionTemplatesCommand(fx.State), args); err == nil || !strings.Contains(err.Error(), "api-keys templates") {
+			t.Fatal(args, err)
+		}
+	}
+	cmd := NewDeleteCmd(fx.State)
+	cmd.Flags().Set("yes", "true")
+	if err := deleteSelectedTemplates(cmd, fx.State.MockClient, []*poweradmin.PermissionTemplate{{ID: 1, Name: "user", TemplateType: "user"}, key}, false); err == nil {
+		t.Error("accepted mixed deletion")
 	}
 }

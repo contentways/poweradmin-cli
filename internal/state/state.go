@@ -56,6 +56,8 @@ func (s *State) Client() (*Client, error) {
 		return nil, err
 	}
 	return &Client{
+		APIKey:             &sdk.APIKey,
+		APIKeyTemplate:     sdk.APIKey.PermissionTemplates(),
 		Zone:               &sdk.Zone,
 		Record:             &sdk.Record,
 		RecordWrites:       &sdk.Record,

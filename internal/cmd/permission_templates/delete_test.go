@@ -16,7 +16,7 @@ import (
 func TestPermissionTemplatesDelete(t *testing.T) {
 	mock := &testutil.MockPermissionTemplateClient{
 		GetByNameFn: func(ctx context.Context, name string) (*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
-			return &poweradmin.PermissionTemplate{ID: 1, Name: name}, nil, nil
+			return &poweradmin.PermissionTemplate{ID: 1, Name: name, TemplateType: "user"}, nil, nil
 		},
 		DeleteFn: func(ctx context.Context, id int) (*poweradmin.Response, error) {
 			return nil, nil
@@ -35,7 +35,7 @@ func TestPermissionTemplatesDelete(t *testing.T) {
 func TestPermissionTemplatesDeleteJSON(t *testing.T) {
 	mock := &testutil.MockPermissionTemplateClient{
 		GetByNameFn: func(ctx context.Context, name string) (*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
-			return &poweradmin.PermissionTemplate{ID: 1, Name: name}, nil, nil
+			return &poweradmin.PermissionTemplate{ID: 1, Name: name, TemplateType: "user"}, nil, nil
 		},
 		DeleteFn: func(ctx context.Context, id int) (*poweradmin.Response, error) {
 			return nil, nil
@@ -75,7 +75,7 @@ func TestPermissionTemplatesDeleteError(t *testing.T) {
 func TestPermissionTemplatesDeleteByID(t *testing.T) {
 	mock := &testutil.MockPermissionTemplateClient{
 		GetByIDFn: func(ctx context.Context, id int) (*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
-			return &poweradmin.PermissionTemplate{ID: id, Name: "MyTemplate"}, nil, nil
+			return &poweradmin.PermissionTemplate{ID: id, Name: "MyTemplate", TemplateType: "user"}, nil, nil
 		},
 		DeleteFn: func(ctx context.Context, id int) (*poweradmin.Response, error) {
 			return nil, nil
@@ -91,7 +91,7 @@ func TestPermissionTemplatesDeleteByID(t *testing.T) {
 func TestPermissionTemplatesDeleteQuiet(t *testing.T) {
 	mock := &testutil.MockPermissionTemplateClient{
 		GetByNameFn: func(ctx context.Context, name string) (*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
-			return &poweradmin.PermissionTemplate{ID: 1, Name: name}, nil, nil
+			return &poweradmin.PermissionTemplate{ID: 1, Name: name, TemplateType: "user"}, nil, nil
 		},
 		DeleteFn: func(ctx context.Context, id int) (*poweradmin.Response, error) {
 			return nil, nil
@@ -126,7 +126,7 @@ func TestPermissionTemplatesDeleteDryRun(t *testing.T) {
 	deleteCalled := false
 	mock := &testutil.MockPermissionTemplateClient{
 		GetByNameFn: func(ctx context.Context, name string) (*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
-			return &poweradmin.PermissionTemplate{ID: 1, Name: name}, nil, nil
+			return &poweradmin.PermissionTemplate{ID: 1, Name: name, TemplateType: "user"}, nil, nil
 		},
 		DeleteFn: func(ctx context.Context, id int) (*poweradmin.Response, error) {
 			deleteCalled = true

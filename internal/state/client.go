@@ -12,6 +12,8 @@ import (
 // Client exposes only the operations used by CLI commands. The v5 SDK
 // owns concrete resource clients, so inject test doubles at this boundary.
 type Client struct {
+	APIKey             poweradmin.IAPIKeyClient
+	APIKeyTemplate     APIKeyTemplateClient
 	Zone               ZoneClient
 	Record             RecordClient
 	RecordWrites       RecordWrites
@@ -125,4 +127,11 @@ type RRSetClient interface {
 	Upsert(ctx context.Context, zoneID int, opts poweradmin.RRSetUpsertOpts) (*poweradmin.Response, error)
 	Delete(ctx context.Context, zoneID int, name, recordType string) (*poweradmin.Response, error)
 	IfMatch(tags ...string) poweradmin.CheckedRRSetWrites
+}
+
+// APIKeyTemplateClient extends the generated interface without requiring
+// existing SDK mocks to implement partial updates.
+type APIKeyTemplateClient interface {
+	poweradmin.IAPIKeyTemplateClient
+	Patch(context.Context, int, poweradmin.APIKeyTemplatePatch) (*poweradmin.PermissionTemplate, *poweradmin.Response, error)
 }

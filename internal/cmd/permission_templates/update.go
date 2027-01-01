@@ -30,6 +30,12 @@ func NewUpdateCmd(s *state.State) *cobra.Command {
 				return fmt.Errorf("either --name or --id is required")
 			}
 
+			if cmd.Flags().Changed("type") {
+				typ, _ := cmd.Flags().GetString("type")
+				if err := checkWritableType(typ); err != nil {
+					return err
+				}
+			}
 			client, err := s.Client()
 			if err != nil {
 				return fmt.Errorf("failed to create client: %w", err)
@@ -47,6 +53,12 @@ func NewUpdateCmd(s *state.State) *cobra.Command {
 				if err != nil {
 					return fmt.Errorf("failed to resolve permission template: %w", err)
 				}
+				if t == nil {
+					return fmt.Errorf("permission template not found")
+				}
+				if err := checkWritableType(t.TemplateType); err != nil {
+					return err
+				}
 				tmplID = t.ID
 			}
 
@@ -55,10 +67,13 @@ func NewUpdateCmd(s *state.State) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("failed to get permission template: %w", err)
 			}
-			if current == nil {
+			if current == nil || current.ID != tmplID {
 				return fmt.Errorf("permission template id %d not found", tmplID)
 			}
 
+			if err := checkWritableType(current.TemplateType); err != nil {
+				return err
+			}
 			opts := poweradmin.PermissionTemplateOpts{
 				Name:         current.Name,
 				Descr:        current.Descr,
