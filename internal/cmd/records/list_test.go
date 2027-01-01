@@ -11,7 +11,7 @@ import (
 
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/records"
 	"github.com/contentways/poweradmin-cli/v3/internal/testutil"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func TestRecordsList(t *testing.T) {
@@ -235,5 +235,55 @@ func TestRecordsListSortByPrio(t *testing.T) {
 	}
 	if !strings.Contains(fx.Stdout.String(), "mail.example.com") {
 		t.Errorf("unexpected output:\n%s", fx.Stdout.String())
+	}
+}
+
+func TestRecordsListPageWithComments(t *testing.T) {
+	comment := "production"
+	mock := &testutil.MockRecordClient{
+		ListWithCommentsFn: func(ctx context.Context, id int, opts poweradmin.RecordListOptions) ([]*poweradmin.RecordWithComment, *poweradmin.Response, error) {
+			want := poweradmin.RecordListOptions{
+				ListOptions: poweradmin.ListOptions{Page: 2, PerPage: 1, Sort: "priority:desc", Query: "mail"},
+				Type:        "MX", Name: "example", Content: "mx", Comment: "prod",
+			}
+			if id != 9 || opts != want {
+				t.Fatalf("unexpected request for zone %d with %+v", id, opts)
+			}
+			rows := []*poweradmin.RecordWithComment{{
+				Record:  poweradmin.Record{Type: "MX", Name: "example.com", Content: "mx.mail.example.com"},
+				Comment: &comment,
+			}}
+			resp := &poweradmin.Response{}
+			resp.Meta.Pagination = &poweradmin.Pagination{Page: 2, PerPage: 1, Total: 2, LastPage: 2}
+			return rows, resp, nil
+		},
+	}
+	for _, format := range []string{"json", "yaml", "full"} {
+		fx := testutil.NewFixtureWithMocks(t, nil, mock)
+		err := fx.Run(records.NewListCmd(nil), []string{"--zone-id", "9", "--page", "2", "--per-page", "1", "--sort", "prio", "--order", "desc", "--query", "mail", "--type", "mx", "--name-filter", "example", "--content-filter", "mx", "--comment-filter", "prod", "-o", format})
+		if err != nil || !strings.Contains(fx.Stdout.String(), comment) {
+			t.Fatalf("format %s, error %v, output %q", format, err, fx.Stdout.String())
+		}
+	}
+}
+
+func TestRecordsListLegacyTypeFallback(t *testing.T) {
+	calls := 0
+	mock := &testutil.MockRecordClient{
+		AllWithCommentsFn: func(ctx context.Context, id int, opts poweradmin.RecordListOptions) ([]*poweradmin.RecordWithComment, error) {
+			calls++
+			if opts.Type != "" {
+				return nil, poweradmin.ErrFilterMismatch
+			}
+			return []*poweradmin.RecordWithComment{
+				{Record: poweradmin.Record{Type: "A", Name: "keep.example"}},
+				{Record: poweradmin.Record{Type: "AAAA", Name: "omit.example"}},
+			}, nil
+		},
+	}
+	fx := testutil.NewFixtureWithMocks(t, nil, mock)
+	err := fx.Run(records.NewListCmd(nil), []string{"--zone-id", "7", "--type", "a"})
+	if err != nil || calls != 2 || !strings.Contains(fx.Stdout.String(), "keep.example") || strings.Contains(fx.Stdout.String(), "omit.example") {
+		t.Fatalf("calls=%d, error %v, output %q", calls, err, fx.Stdout.String())
 	}
 }

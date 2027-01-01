@@ -8,7 +8,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/base"
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -30,6 +30,8 @@ func NewCreateCmd() *cobra.Command {
 			content, _ := cmd.Flags().GetString("content")
 			ttl, _ := cmd.Flags().GetInt("ttl")
 			priority, _ := cmd.Flags().GetInt("priority")
+			comment, _ := cmd.Flags().GetString("comment")
+			createPTR, _ := cmd.Flags().GetBool("create-ptr")
 
 			if interactive {
 				var err error
@@ -88,10 +90,16 @@ func NewCreateCmd() *cobra.Command {
 					zoneRef = "id " + zoneIDStr
 				}
 				summary := fmt.Sprintf(
-					"Create record:\n  Zone:      %s\n  Name:      %s\n  Type:      %s\n  Content:   %s\n  TTL:       %d\n  Priority:  %d\n\nProceed? [y/N] ",
+					"Create record:\n  Zone:      %s\n  Name:      %s\n  Type:      %s\n  Content:   %s\n  TTL:       %d\n  Priority:  %d\n",
 					zoneRef, name, recordType, content, ttl, priority,
 				)
-				if !base.Confirm(cmd, summary) {
+				if comment != "" {
+					summary += fmt.Sprintf("  Comment:   %q\n", comment)
+				}
+				if createPTR {
+					summary += "  Create matching PTR: yes\n"
+				}
+				if !base.Confirm(cmd, summary+"\nProceed? [y/N] ") {
 					return nil
 				}
 			}
@@ -100,6 +108,9 @@ func NewCreateCmd() *cobra.Command {
 				return fmt.Errorf("either --zone-name or --zone-id is required")
 			}
 
+			if createPTR && !isAddressType(recordType) {
+				return fmt.Errorf("--create-ptr requires an A or AAAA record")
+			}
 			client, err := s.Client()
 			if err != nil {
 				return fmt.Errorf("failed to create client: %w", err)
@@ -110,29 +121,45 @@ func NewCreateCmd() *cobra.Command {
 				return err
 			}
 
-			id, _, err := client.Record.Create(cmd.Context(), zoneID, poweradmin.RecordCreateOpts{
-				Name:     name,
-				Type:     recordType,
-				Content:  content,
-				TTL:      ttl,
-				Priority: priority,
-			})
+			record, _, err := client.Record.CreateWithComment(cmd.Context(), zoneID, poweradmin.RecordCreateOpts{
+				Name:      name,
+				Type:      recordType,
+				Content:   content,
+				TTL:       ttl,
+				Priority:  priority,
+				CreatePTR: createPTR,
+			}, comment)
 			if err != nil {
 				return fmt.Errorf("failed to create record: %w", err)
+			}
+
+			id := record.ID
+			if comment != "" {
+				warnCommentMismatch(cmd, comment, record.Comment)
+			}
+			if createPTR && !record.PTRCreated {
+				fmt.Fprintln(cmd.ErrOrStderr(), "warning: record created, but the server did not confirm PTR creation")
 			}
 
 			outputStr, _ := cmd.Flags().GetString("output")
 			outputFmt := output.ParseFormat(outputStr)
 
 			if outputFmt.IsStructured() {
-				return base.PrintFormatted(cmd, outputFmt, map[string]any{
+				result := map[string]any{
 					"id":      id,
 					"name":    name,
 					"type":    recordType,
 					"content": content,
 					"ttl":     ttl,
 					"zone_id": zoneID,
-				})
+				}
+				if record.Comment != nil {
+					result["comment"] = *record.Comment
+				}
+				if createPTR {
+					result["ptr_created"] = record.PTRCreated
+				}
+				return base.PrintFormatted(cmd, outputFmt, result)
 			}
 
 			if base.IsQuiet(cmd) {
@@ -141,6 +168,9 @@ func NewCreateCmd() *cobra.Command {
 			}
 
 			fmt.Fprintf(cmd.OutOrStdout(), "created record %s %s %s (id %s)\n", name, recordType, content, id)
+			if createPTR && record.PTRCreated {
+				fmt.Fprintln(cmd.OutOrStdout(), "created matching PTR record")
+			}
 			return nil
 		},
 	}
@@ -151,6 +181,8 @@ func NewCreateCmd() *cobra.Command {
 	cmd.Flags().String("type", "", "Record type. One of: A|AAAA|CNAME|MX|TXT|NS|SRV|...")
 	cmd.Flags().String("content", "", "Record content (e.g. 1.2.3.4 for A records)")
 	cmd.Flags().Int("ttl", 3600, "Time to live in seconds (default: 3600)")
+	cmd.Flags().String("comment", "", "Store a record comment (shared by the RRSet on API backends)")
+	cmd.Flags().Bool("create-ptr", false, "Create a matching PTR for an A or AAAA record")
 	cmd.Flags().Int("priority", 0, "Record priority, used for MX records (default: 0)")
 	cmd.Flags().StringP("output", "o", "table", "Output format. One of: table|json|yaml")
 	cmd.Flags().BoolP("quiet", "q", false, "Only print the ID of the created record")

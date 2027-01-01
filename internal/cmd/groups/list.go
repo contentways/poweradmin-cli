@@ -10,6 +10,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/schema"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -27,11 +28,16 @@ func NewListCmd(s *state.State) *cobra.Command {
 				return fmt.Errorf("failed to create client: %w", err)
 			}
 
-			groups, err := client.Group.All(cmd.Context())
+			opts := base.ListOptions(cmd)
+			groups, err := base.FetchList(cmd.Context(), opts, client.Group.AllWithOptions, client.Group.ListWithOptions)
 			if err != nil {
 				return fmt.Errorf("failed to list groups: %w", err)
 			}
 
+			groups, err = base.FilterQuery(groups, opts, func(v *poweradmin.Group) []string { return []string{v.Name, v.Description} })
+			if err != nil {
+				return err
+			}
 			outputStr, _ := cmd.Flags().GetString("output")
 			outputFmt := output.ParseFormat(outputStr)
 
@@ -67,5 +73,6 @@ func NewListCmd(s *state.State) *cobra.Command {
 	cmd.Flags().Bool("no-header", false, "Suppress table header row")
 	// Register shell completion for --name flag.
 	cmd.RegisterFlagCompletionFunc("name", base.GroupNameCompletion(s))
+	base.AddListFlags(cmd, "id", "name", "member_count", "zone_count", "created_at")
 	return cmd
 }

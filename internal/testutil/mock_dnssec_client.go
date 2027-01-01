@@ -5,10 +5,10 @@ package testutil
 import (
 	"context"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
-// MockDNSSECClient implements poweradmin.IDNSSECClient for testing.
+// MockDNSSECClient implements state.DNSSECClient for testing.
 // Each method can be overridden by setting the corresponding function field.
 type MockDNSSECClient struct {
 	ListKeysFn     func(ctx context.Context, zoneID int) ([]*poweradmin.DNSSECKey, *poweradmin.Response, error)

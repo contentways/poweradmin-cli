@@ -10,7 +10,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/schema"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -91,9 +91,30 @@ func NewUpdateCmd(s *state.State) *cobra.Command {
 				opts.Disabled = &disabled
 			}
 
-			record, _, err := client.Record.Update(cmd.Context(), zoneID, recordID, opts)
+			opts.UpdatePTR, _ = cmd.Flags().GetBool("update-ptr")
+			if opts.UpdatePTR && opts.Type != nil && !isAddressType(*opts.Type) {
+				return fmt.Errorf("--update-ptr requires an A or AAAA record")
+			}
+			var comment *string
+			if cmd.Flags().Changed("comment") {
+				value, _ := cmd.Flags().GetString("comment")
+				comment = &value
+			}
+
+			record, _, err := client.Record.UpdateWithComment(cmd.Context(), zoneID, recordID, opts, comment)
 			if err != nil {
 				return fmt.Errorf("failed to update record: %w", err)
+			}
+
+			if comment != nil {
+				if !record.CommentPresent && record.Comment == nil && *comment == "" {
+					fmt.Fprintln(cmd.ErrOrStderr(), "warning: the server did not confirm record comment removal")
+				} else {
+					warnCommentMismatch(cmd, *comment, record.Comment)
+				}
+			}
+			if opts.UpdatePTR && !record.PTRUpdated {
+				fmt.Fprintln(cmd.ErrOrStderr(), "warning: record updated, but the server did not confirm a PTR update")
 			}
 
 			outputStr, _ := cmd.Flags().GetString("output")
@@ -101,11 +122,18 @@ func NewUpdateCmd(s *state.State) *cobra.Command {
 
 			// Structured output — return the updated record.
 			if outputFmt.IsStructured() {
-				return base.PrintFormatted(cmd, outputFmt, schema.RecordFromSDK(record))
+				result := schema.RecordWithCommentFromSDK(record)
+				if opts.UpdatePTR {
+					result.PTRUpdated = &record.PTRUpdated
+				}
+				return base.PrintFormatted(cmd, outputFmt, result)
 			}
 
 			// Default output — human-readable confirmation.
 			fmt.Fprintf(cmd.OutOrStdout(), "updated record %s %s %s (id %s)\n", record.Name, record.Type, record.Content, record.ID)
+			if opts.UpdatePTR && record.PTRUpdated {
+				fmt.Fprintln(cmd.OutOrStdout(), "updated matching PTR record")
+			}
 			return nil
 		},
 	}
@@ -118,8 +146,10 @@ func NewUpdateCmd(s *state.State) *cobra.Command {
 	cmd.Flags().String("content", "", "New record content")
 	cmd.Flags().Int("ttl", 0, "New TTL in seconds")
 	cmd.Flags().Int("priority", 0, "New priority (for MX records)")
+	cmd.Flags().String("comment", "", "Set the record comment (shared by the RRSet on API backends). Use --comment='' to clear it")
+	cmd.Flags().Bool("update-ptr", false, "Update the matching PTR for an A or AAAA record")
 	cmd.Flags().Bool("disabled", false, "Disable the record")
-	cmd.Flags().StringP("output", "o", "table", "Output format. One of: table|json")
+	cmd.Flags().StringP("output", "o", "table", "Output format. One of: table|json|yaml")
 	// Register shell completion for --name flag.
 	cmd.RegisterFlagCompletionFunc("name", base.ZoneNameCompletion(s))
 	return cmd

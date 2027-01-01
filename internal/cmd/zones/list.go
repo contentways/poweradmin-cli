@@ -3,8 +3,8 @@
 package zones
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -12,6 +12,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/schema"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -29,28 +30,29 @@ func NewListCmd(s *state.State) *cobra.Command {
 				return fmt.Errorf("failed to create client: %w", err)
 			}
 
-			zones, err := client.Zone.All(cmd.Context())
+			opts := base.ListOptions(cmd)
+			typeFilter, _ := cmd.Flags().GetString("type")
+			nameFilter, _ := cmd.Flags().GetString("name-filter")
+			if opts.Query == "" {
+				// Narrow the server response, but preserve case-sensitive matching locally.
+				opts.Query = nameFilter
+			}
+			sortBy, _ := cmd.Flags().GetString("sort")
+			localSort := sortBy == "name"
+			requested := opts
+			if localSort || typeFilter != "" || nameFilter != "" {
+				// Apply local filters and lexical ordering before selecting a page.
+				opts.Page, opts.PerPage = 0, 0
+			}
+			zones, err := base.FetchList(cmd.Context(), opts, client.Zone.AllWithOptions, client.Zone.ListWithOptions)
 			if err != nil {
 				return fmt.Errorf("failed to list zones: %w", err)
 			}
 
-			sortBy, _ := cmd.Flags().GetString("sort")
-			if sortBy != "" {
-				sort.Slice(zones, func(i, j int) bool {
-					switch sortBy {
-					case "name":
-						return zones[i].Name < zones[j].Name
-					case "type":
-						return string(zones[i].Type) < string(zones[j].Type)
-					default: // id
-						return zones[i].ID < zones[j].ID
-					}
-				})
+			zones, err = base.FilterQuery(zones, opts, func(v *poweradmin.Zone) []string { return []string{v.Name} })
+			if err != nil {
+				return err
 			}
-
-			typeFilter, _ := cmd.Flags().GetString("type")
-			nameFilter, _ := cmd.Flags().GetString("name-filter")
-
 			if typeFilter != "" || nameFilter != "" {
 				filtered := zones[:0]
 				for _, z := range zones {
@@ -65,6 +67,21 @@ func NewListCmd(s *state.State) *cobra.Command {
 				zones = filtered
 			}
 
+			if opts.Page == 0 && sortBy != "" {
+				base.SortList(zones, requested, func(a, b *poweradmin.Zone) int {
+					switch sortBy {
+					case "name":
+						return cmp.Compare(a.Name, b.Name)
+					case "type":
+						return cmp.Compare(a.Type, b.Type)
+					default:
+						return cmp.Compare(a.ID, b.ID)
+					}
+				})
+			}
+			if opts.Page == 0 {
+				zones = base.LocalPage(zones, requested)
+			}
 			outputStr, _ := cmd.Flags().GetString("output")
 			outputFmt := output.ParseFormat(outputStr)
 
@@ -90,8 +107,8 @@ func NewListCmd(s *state.State) *cobra.Command {
 	cmd.Flags().Bool("no-header", false, "Suppress table header row")
 	cmd.Flags().String("type", "", "Filter by zone type. One of: NATIVE|MASTER|SLAVE")
 	cmd.Flags().String("name-filter", "", "Filter by zone name (substring match)")
-	cmd.Flags().String("sort", "", "Sort by field. One of: id|name|type")
 	// Register shell completion for --name flag.
 	cmd.RegisterFlagCompletionFunc("name", base.ZoneNameCompletion(s))
+	base.AddListFlags(cmd, "id", "name", "type")
 	return cmd
 }

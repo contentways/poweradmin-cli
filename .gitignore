@@ -7,3 +7,7 @@ dist/
 coverage.out
 cosign.key
 cosign.pub
+
+# Local development with an unreleased SDK checkout
+go.work
+go.work.sum

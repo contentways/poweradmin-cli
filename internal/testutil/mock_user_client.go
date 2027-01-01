@@ -5,10 +5,10 @@ package testutil
 import (
 	"context"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
-// MockUserClient implements poweradmin.IUserClient for testing.
+// MockUserClient implements state.UserClient for testing.
 // Each method can be overridden by setting the corresponding function field.
 // Unset fields return zero values and no error by default.
 type MockUserClient struct {
@@ -20,6 +20,8 @@ type MockUserClient struct {
 	UpdateFn                func(ctx context.Context, id int, opts poweradmin.UserUpdateOpts) (*poweradmin.User, *poweradmin.Response, error)
 	DeleteFn                func(ctx context.Context, id int, opts poweradmin.UserDeleteOpts) (int, *poweradmin.Response, error)
 	SetPermissionTemplateFn func(ctx context.Context, id, permTemplID int) (*poweradmin.Response, error)
+	ListWithOptionsFn       func(ctx context.Context, opts poweradmin.ListOptions) ([]*poweradmin.User, *poweradmin.Response, error)
+	AllWithOptionsFn        func(ctx context.Context, opts poweradmin.ListOptions) ([]*poweradmin.User, error)
 }
 
 func (m *MockUserClient) GetByName(ctx context.Context, username string) (*poweradmin.User, *poweradmin.Response, error) {
@@ -76,4 +78,18 @@ func (m *MockUserClient) SetPermissionTemplate(ctx context.Context, id, permTemp
 		return m.SetPermissionTemplateFn(ctx, id, permTemplID)
 	}
 	return nil, nil
+}
+
+func (m *MockUserClient) ListWithOptions(ctx context.Context, opts poweradmin.ListOptions) ([]*poweradmin.User, *poweradmin.Response, error) {
+	if m.ListWithOptionsFn != nil {
+		return m.ListWithOptionsFn(ctx, opts)
+	}
+	return nil, nil, nil
+}
+
+func (m *MockUserClient) AllWithOptions(ctx context.Context, opts poweradmin.ListOptions) ([]*poweradmin.User, error) {
+	if m.AllWithOptionsFn != nil {
+		return m.AllWithOptionsFn(ctx, opts)
+	}
+	return m.All(ctx)
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/base"
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -26,11 +27,31 @@ func NewListCmd(s *state.State) *cobra.Command {
 				return fmt.Errorf("failed to create client: %w", err)
 			}
 
-			templates, _, err := client.PermissionTemplate.List(cmd.Context())
+			typ, _ := cmd.Flags().GetString("type")
+			switch typ {
+			case "", "user", "group", "api_key":
+			default:
+				return fmt.Errorf("--type must be user, group or api_key")
+			}
+			opts := poweradmin.PermissionTemplateListOptions{ListOptions: base.ListOptions(cmd), Type: typ}
+			var templates []*poweradmin.PermissionTemplate
+			if opts.Page == 0 {
+				templates, err = client.PermissionTemplate.AllWithOptions(cmd.Context(), opts)
+			} else {
+				var resp *poweradmin.Response
+				templates, resp, err = client.PermissionTemplate.ListWithOptions(cmd.Context(), opts)
+				if err == nil {
+					err = base.CheckedPage(opts.ListOptions, resp, len(templates))
+				}
+			}
 			if err != nil {
 				return fmt.Errorf("failed to list permission templates: %w", err)
 			}
 
+			templates, err = base.FilterQuery(templates, opts.ListOptions, func(v *poweradmin.PermissionTemplate) []string { return []string{v.Name, v.Descr} })
+			if err != nil {
+				return err
+			}
 			outputStr, _ := cmd.Flags().GetString("output")
 			outputFmt := output.ParseFormat(outputStr)
 
@@ -74,5 +95,7 @@ func NewListCmd(s *state.State) *cobra.Command {
 
 	cmd.Flags().StringP("output", "o", "table", "Output format. One of: table|json|yaml")
 	cmd.Flags().Bool("no-header", false, "Suppress table header row")
+	cmd.Flags().String("type", "", "Template type: user|group|api_key")
+	base.AddListFlags(cmd, "id", "name", "template_type")
 	return cmd
 }

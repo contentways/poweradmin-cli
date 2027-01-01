@@ -10,7 +10,7 @@ import (
 	"context"
 	"os"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 // State holds the global runtime configuration for the CLI.
@@ -24,12 +24,8 @@ type State struct {
 	Verbose bool
 	// MockClient is used in tests to inject a mock client.
 	// If nil, a real client is built from URL and APIKey.
-	MockClient *poweradmin.Client
+	MockClient *Client
 }
-
-// ClientProvider is a function that returns a Poweradmin client.
-// In production it builds a real client; in tests it returns a mock.
-type ClientProvider func() (*poweradmin.Client, error)
 
 // New creates a new State with the given Poweradmin instance URL and API key.
 func New(url, apiKey string) *State {
@@ -42,7 +38,7 @@ func New(url, apiKey string) *State {
 // Client builds and returns a new Poweradmin API client using the current
 // URL and APIKey. A new client is created on each call — credentials may
 // have been updated by a CLI flag after State was initialized.
-func (s *State) Client() (*poweradmin.Client, error) {
+func (s *State) Client() (*Client, error) {
 	if s.MockClient != nil {
 		return s.MockClient, nil
 	}
@@ -55,7 +51,19 @@ func (s *State) Client() (*poweradmin.Client, error) {
 		opts = append(opts, poweradmin.WithDebugWriter(os.Stderr))
 	}
 
-	return poweradmin.NewClient(opts...)
+	sdk, err := poweradmin.NewClient(opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{
+		Zone:               &sdk.Zone,
+		Record:             &sdk.Record,
+		User:               &sdk.User,
+		Group:              &sdk.Group,
+		PermissionTemplate: &sdk.PermissionTemplate,
+		DNSSEC:             &sdk.DNSSEC,
+		Server:             &sdk.Server,
+	}, nil
 }
 
 // WithContext returns a new context with the State embedded under stateKey.

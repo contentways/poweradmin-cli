@@ -9,7 +9,7 @@ import (
 
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/records"
 	"github.com/contentways/poweradmin-cli/v3/internal/testutil"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 // TestRecordsCreateInteractiveFullFlow drives every prompt in
@@ -91,11 +91,11 @@ func TestRecordsDeleteInteractiveFullFlow(t *testing.T) {
 	}
 	var deletedID string
 	mockRecord := &testutil.MockRecordClient{
-		ListFn: func(ctx context.Context, zoneID int, opts poweradmin.RecordListOpts) ([]*poweradmin.Record, *poweradmin.Response, error) {
+		AllFn: func(ctx context.Context, zoneID int) ([]*poweradmin.Record, error) {
 			return []*poweradmin.Record{
 				{ID: "rec-1", Name: "www.example.com", Type: "A", Content: "1.2.3.4"},
 				{ID: "rec-2", Name: "mail.example.com", Type: "A", Content: "1.2.3.5"},
-			}, nil, nil
+			}, nil
 		},
 		DeleteFn: func(ctx context.Context, zoneID int, recordID string) (*poweradmin.Response, error) {
 			deletedID = recordID

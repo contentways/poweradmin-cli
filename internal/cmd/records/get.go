@@ -9,7 +9,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/schema"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -52,12 +52,12 @@ func NewGetCmd(s *state.State) *cobra.Command {
 
 			// The Poweradmin API does not reliably support GET by record ID.
 			// Fetch all records and search client-side.
-			records, err := client.Record.All(cmd.Context(), zoneID)
+			records, err := client.Record.AllWithComments(cmd.Context(), zoneID, poweradmin.RecordListOptions{})
 			if err != nil {
 				return fmt.Errorf("failed to get records: %w", err)
 			}
 
-			var record *poweradmin.Record
+			var record *poweradmin.RecordWithComment
 			for _, r := range records {
 				if r.ID == recordID {
 					record = r
@@ -72,7 +72,7 @@ func NewGetCmd(s *state.State) *cobra.Command {
 			outputFmt := output.ParseFormat(outputStr)
 
 			if outputFmt.IsStructured() {
-				return base.PrintFormatted(cmd, outputFmt, schema.RecordFromSDK(record))
+				return base.PrintFormatted(cmd, outputFmt, schema.RecordWithCommentFromSDK(record))
 			}
 
 			// Default output — human-readable key-value summary.
@@ -83,6 +83,9 @@ func NewGetCmd(s *state.State) *cobra.Command {
 			fmt.Fprintf(cmd.OutOrStdout(), "TTL:      %d\n", record.TTL)
 			if schema.HasPriority(record.Type) {
 				fmt.Fprintf(cmd.OutOrStdout(), "Priority: %d\n", record.Priority)
+			}
+			if record.Comment != nil {
+				fmt.Fprintf(cmd.OutOrStdout(), "Comment:  %s\n", displayComment(record.Comment))
 			}
 			return nil
 		},

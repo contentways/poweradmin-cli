@@ -13,15 +13,17 @@ poweradmin records update [flags]
 ### Options
 
 ```
+      --comment string     Set the record comment (shared by the RRSet on API backends). Use --comment='' to clear it
       --content string     New record content
       --disabled           Disable the record
   -h, --help               help for update
       --id string          Record ID (required)
       --name string        New record name
-  -o, --output string      Output format. One of: table|json (default "table")
+  -o, --output string      Output format. One of: table|json|yaml (default "table")
       --priority int       New priority (for MX records)
       --ttl int            New TTL in seconds
       --type string        New record type. One of: A|AAAA|CNAME|MX|TXT|NS|SRV|...
+      --update-ptr         Update the matching PTR for an A or AAAA record
       --zone-id string     Zone ID
       --zone-name string   Zone name (e.g. example.com)
 ```

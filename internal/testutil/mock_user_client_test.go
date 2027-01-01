@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/contentways/poweradmin-cli/v3/internal/testutil"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func TestMockUserClientUnsetFieldsReturnZeroValues(t *testing.T) {

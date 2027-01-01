@@ -4,14 +4,18 @@ package zones_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/zones"
 	"github.com/contentways/poweradmin-cli/v3/internal/testutil"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func TestZonesImportDryRun(t *testing.T) {
@@ -119,7 +123,7 @@ $TTL 3600
 
 	mockZone := &testutil.MockZoneClient{
 		GetByNameFn: func(ctx context.Context, name string) (*poweradmin.Zone, *poweradmin.Response, error) {
-			return nil, nil, fmt.Errorf("not found")
+			return nil, &poweradmin.Response{Response: &http.Response{StatusCode: http.StatusOK}}, &poweradmin.APIError{StatusCode: 404, Message: "not found"}
 		},
 	}
 
@@ -146,7 +150,7 @@ $TTL 3600
 
 	mockZone := &testutil.MockZoneClient{
 		GetByNameFn: func(ctx context.Context, name string) (*poweradmin.Zone, *poweradmin.Response, error) {
-			return nil, nil, fmt.Errorf("not found")
+			return nil, &poweradmin.Response{Response: &http.Response{StatusCode: http.StatusOK}}, &poweradmin.APIError{StatusCode: 404, Message: "not found"}
 		},
 		CreateFn: func(ctx context.Context, opts poweradmin.ZoneCreateOpts) (int, *poweradmin.Response, error) {
 			return 42, nil, nil
@@ -301,7 +305,7 @@ $TTL 3600
 
 	mockZone := &testutil.MockZoneClient{
 		GetByNameFn: func(ctx context.Context, name string) (*poweradmin.Zone, *poweradmin.Response, error) {
-			return nil, nil, fmt.Errorf("not found")
+			return nil, &poweradmin.Response{Response: &http.Response{StatusCode: http.StatusOK}}, &poweradmin.APIError{StatusCode: 404, Message: "not found"}
 		},
 		CreateFn: func(ctx context.Context, opts poweradmin.ZoneCreateOpts) (int, *poweradmin.Response, error) {
 			return 0, nil, fmt.Errorf("api error")
@@ -369,5 +373,66 @@ www    IN    A      1.2.3.4
 	out := fx.Stdout.String()
 	if !strings.Contains(out, "records to import: 1") {
 		t.Errorf("expected only the valid record counted, got:\n%s", out)
+	}
+}
+
+func TestImportDoesNotCreateZoneOnLookupFailure(t *testing.T) {
+	path := t.TempDir() + "/test.zone"
+	if err := os.WriteFile(path, []byte("$ORIGIN example.com.\nwww 300 IN A 192.0.2.1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, failure := range []error{context.DeadlineExceeded, &poweradmin.APIError{StatusCode: 403}, &poweradmin.APIError{StatusCode: 500}} {
+		zone := &testutil.MockZoneClient{
+			GetByNameFn: func(context.Context, string) (*poweradmin.Zone, *poweradmin.Response, error) {
+				return nil, nil, failure
+			},
+			CreateFn: func(context.Context, poweradmin.ZoneCreateOpts) (int, *poweradmin.Response, error) {
+				t.Fatal("unexpected zone creation")
+				return 0, nil, nil
+			},
+		}
+		fx := testutil.NewFixtureWithMocks(t, zone, nil)
+		err := fx.Run(zones.NewImportCmd(nil), []string{"--file", path, "--create-zone"})
+		if !errors.Is(err, failure) {
+			t.Fatalf("got %v, want wrapped %v", err, failure)
+		}
+	}
+}
+
+func TestImportRequiresConfirmedMissingZone(t *testing.T) {
+	path := t.TempDir() + "/test.zone"
+	if err := os.WriteFile(path, []byte("$ORIGIN example.com.\nwww 300 IN A 192.0.2.1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		code   int
+		data   string
+		create bool
+	}{
+		{"missing route", 404, "null", false},
+		{"missing collection", 200, "{}", false},
+		{"null collection", 200, `{"zones":null}`, false},
+		{"empty collection", 200, `{"zones":[]}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPost {
+					calls.Add(1)
+					http.Error(w, "test stop", 400)
+					return
+				}
+				w.WriteHeader(tc.code)
+				fmt.Fprintf(w, `{"success":%t,"data":%s}`, tc.code == 200, tc.data)
+			}))
+			defer server.Close()
+			fx := testutil.NewFixture(t)
+			fx.State.URL = server.URL
+			err := fx.Run(zones.NewImportCmd(nil), []string{"--file", path, "--create-zone"})
+			if err == nil || (calls.Load() == 1) != tc.create || calls.Load() > 1 {
+				t.Fatalf("posts=%d, error=%v", calls.Load(), err)
+			}
+		})
 	}
 }

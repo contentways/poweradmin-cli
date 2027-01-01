@@ -2,10 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package records provides CLI commands for managing DNS records in Poweradmin.
-// Available subcommands: list, create, delete.
+// Available subcommands: list, get, create, update and delete.
 package records
 
 import (
+	"fmt"
+	"strings"
+	"unicode"
+
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
 	"github.com/spf13/cobra"
 )
@@ -17,7 +21,7 @@ func NewRecordsCommand(s *state.State) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "records",
 		Short: "Manage DNS records",
-		Long:  `Manage DNS records in Poweradmin — list, create and delete records.`,
+		Long:  `Manage DNS records in Poweradmin.`,
 	}
 
 	cmd.AddCommand(NewListCmd(s))
@@ -27,4 +31,27 @@ func NewRecordsCommand(s *state.State) *cobra.Command {
 	cmd.AddCommand(NewGetCmd(s))
 
 	return cmd
+}
+
+func isAddressType(recordType string) bool {
+	return strings.EqualFold(recordType, "A") || strings.EqualFold(recordType, "AAAA")
+}
+
+// Older servers may ignore comments even when the record write succeeds.
+func warnCommentMismatch(cmd *cobra.Command, requested string, stored *string) {
+	requested = strings.TrimSpace(requested)
+	if stored == nil && requested != "" || stored != nil && *stored != requested {
+		fmt.Fprintln(cmd.ErrOrStderr(), "warning: the server did not return the requested record comment")
+	}
+}
+
+// Keep multiline or control-bearing comments within a single terminal row.
+func displayComment(comment *string) string {
+	if comment == nil {
+		return ""
+	}
+	if strings.IndexFunc(*comment, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+		return fmt.Sprintf("%q", *comment)
+	}
+	return *comment
 }

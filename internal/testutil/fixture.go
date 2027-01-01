@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -35,29 +34,10 @@ func NewFixture(t *testing.T) *Fixture {
 	}
 }
 
-// NewFixtureWithMocks creates a Fixture with mock Zone and Record clients
-// injected into a real *poweradmin.Client shell. This allows commands to
-// call client.Zone.All(...) etc. without making real HTTP requests.
-func NewFixtureWithMocks(t *testing.T, zone poweradmin.IZoneClient, record poweradmin.IRecordClient) *Fixture {
+// NewFixtureWithMocks injects the zone and record services.
+func NewFixtureWithMocks(t *testing.T, zone state.ZoneClient, record state.RecordClient) *Fixture {
 	t.Helper()
-
-	// Build a real client shell — credentials are unused since all sub-clients
-	// are replaced with mocks immediately after construction.
-	client, _ := poweradmin.NewClient(
-		poweradmin.WithBaseURL("https://test.example.com"),
-		poweradmin.WithAPIKey("test-key"),
-	)
-	client.Zone = zone
-	client.Record = record
-
-	s := state.New("https://test.example.com", "test-key")
-	s.MockClient = client
-
-	return &Fixture{
-		State:  s,
-		Stdout: &bytes.Buffer{},
-		Stderr: &bytes.Buffer{},
-	}
+	return NewFixtureWithAllMocks(t, zone, record, nil, nil, nil)
 }
 
 // Run executes the given Cobra command with the provided arguments.
@@ -79,30 +59,17 @@ func (f *Fixture) Run(cmd *cobra.Command, args []string) error {
 
 // NewFixtureWithAllMocks creates a Fixture with mock Zone, Record, User, Group
 // and PermissionTemplate clients.
-func NewFixtureWithAllMocks(t *testing.T, zone poweradmin.IZoneClient, record poweradmin.IRecordClient, user poweradmin.IUserClient, group poweradmin.IGroupClient, permTemplate poweradmin.IPermissionTemplateClient) *Fixture {
+func NewFixtureWithAllMocks(t *testing.T, zone state.ZoneClient, record state.RecordClient, user state.UserClient, group state.GroupClient, permTemplate state.PermissionTemplateClient) *Fixture {
 	t.Helper()
-	client, _ := poweradmin.NewClient(
-		poweradmin.WithBaseURL("https://test.example.com"),
-		poweradmin.WithAPIKey("test-key"),
-	)
-	client.Zone = zone
-	client.Record = record
-	client.User = user
-	client.Group = group
-	client.PermissionTemplate = permTemplate
-	s := state.New("https://test.example.com", "test-key")
-	s.MockClient = client
-	return &Fixture{
-		State:  s,
-		Stdout: &bytes.Buffer{},
-		Stderr: &bytes.Buffer{},
-	}
+	f := NewFixture(t)
+	f.State.MockClient = &state.Client{Zone: zone, Record: record, User: user, Group: group, PermissionTemplate: permTemplate}
+	return f
 }
 
 // WithServer injects a mock Server client into the fixture's client. The
 // fixture must have been created with NewFixtureWithMocks or
 // NewFixtureWithAllMocks.
-func (f *Fixture) WithServer(server poweradmin.IServerClient) *Fixture {
+func (f *Fixture) WithServer(server state.ServerClient) *Fixture {
 	f.State.MockClient.Server = server
 	return f
 }
@@ -110,7 +77,7 @@ func (f *Fixture) WithServer(server poweradmin.IServerClient) *Fixture {
 // WithDNSSEC injects a mock DNSSEC client into the fixture's client. The
 // fixture must have been created with NewFixtureWithMocks or
 // NewFixtureWithAllMocks.
-func (f *Fixture) WithDNSSEC(dnssec poweradmin.IDNSSECClient) *Fixture {
+func (f *Fixture) WithDNSSEC(dnssec state.DNSSECClient) *Fixture {
 	f.State.MockClient.DNSSEC = dnssec
 	return f
 }

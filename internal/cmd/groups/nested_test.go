@@ -9,7 +9,7 @@ import (
 
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/groups"
 	"github.com/contentways/poweradmin-cli/v3/internal/testutil"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func TestGroupsMembersAddNested(t *testing.T) {

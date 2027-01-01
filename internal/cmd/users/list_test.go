@@ -10,7 +10,7 @@ import (
 
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/users"
 	"github.com/contentways/poweradmin-cli/v3/internal/testutil"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func TestUsersList(t *testing.T) {
@@ -144,5 +144,21 @@ func TestUsersListSortByUsername(t *testing.T) {
 	zackIdx := strings.Index(out, "zack")
 	if amyIdx == -1 || zackIdx == -1 || amyIdx > zackIdx {
 		t.Errorf("expected amy to sort before zack, got:\n%s", out)
+	}
+}
+
+func TestUsersListActiveBeforePaging(t *testing.T) {
+	mock := &testutil.MockUserClient{
+		AllWithOptionsFn: func(ctx context.Context, opts poweradmin.ListOptions) ([]*poweradmin.User, error) {
+			if opts != (poweradmin.ListOptions{Query: "team"}) {
+				t.Fatalf("options %+v", opts)
+			}
+			return []*poweradmin.User{{Username: "team-a", Active: true}, {Username: "team-b"}, {Username: "team-c"}}, nil
+		},
+	}
+	fx := testutil.NewFixtureWithAllMocks(t, nil, nil, mock, nil, nil)
+	err := fx.Run(users.NewListCmd(), []string{"--active=false", "--page=2", "--per-page=1", "--query=team", "--no-header"})
+	if err != nil || !strings.Contains(fx.Stdout.String(), "team-c") || strings.Count(fx.Stdout.String(), "team-") != 1 {
+		t.Fatalf("error %v, output %q", err, fx.Stdout.String())
 	}
 }

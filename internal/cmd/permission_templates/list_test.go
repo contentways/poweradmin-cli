@@ -10,7 +10,7 @@ import (
 
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/permission_templates"
 	"github.com/contentways/poweradmin-cli/v3/internal/testutil"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func TestPermissionTemplatesList(t *testing.T) {
@@ -73,5 +73,23 @@ func TestPermissionTemplatesListEmptyResult(t *testing.T) {
 	err := fx.Run(permission_templates.NewListCmd(nil), []string{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestPermissionTemplatesListPage(t *testing.T) {
+	mock := &testutil.MockPermissionTemplateClient{
+		ListWithOptionsFn: func(ctx context.Context, opts poweradmin.PermissionTemplateListOptions) ([]*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
+			if opts.Type != "group" || opts.ListOptions != (poweradmin.ListOptions{Sort: "name:asc", Page: 1, PerPage: 100}) {
+				t.Fatalf("options %+v", opts)
+			}
+			resp := &poweradmin.Response{}
+			resp.Meta.Pagination = &poweradmin.Pagination{Page: 1, PerPage: 100, Total: 1, LastPage: 1}
+			return []*poweradmin.PermissionTemplate{{Name: "Editor", TemplateType: "group"}}, resp, nil
+		},
+	}
+	fx := testutil.NewFixtureWithAllMocks(t, nil, nil, nil, nil, mock)
+	err := fx.Run(permission_templates.NewListCmd(nil), []string{"--page=1", "--sort=name", "--type=group"})
+	if err != nil || !strings.Contains(fx.Stdout.String(), "Editor") {
+		t.Fatalf("error %v, output %q", err, fx.Stdout.String())
 	}
 }

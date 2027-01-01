@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/contentways/poweradmin-cli/v3/internal/schema"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func TestZoneFromSDK(t *testing.T) {

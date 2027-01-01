@@ -5,10 +5,10 @@ package testutil
 import (
 	"context"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
-// MockServerClient implements poweradmin.IServerClient for testing.
+// MockServerClient implements state.ServerClient for testing.
 type MockServerClient struct {
 	StatusFn func(ctx context.Context, opts poweradmin.ServerStatusOpts) (*poweradmin.ServerStatus, *poweradmin.Response, error)
 }

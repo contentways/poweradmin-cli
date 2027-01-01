@@ -18,7 +18,7 @@ import (
 
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -88,7 +88,7 @@ func Confirm(cmd *cobra.Command, msg string) bool {
 
 // ResolveZone returns a Zone identified by --name or --id flag.
 // If --id is provided it takes precedence over --name.
-func ResolveZone(cmd *cobra.Command, client *poweradmin.Client) (*poweradmin.Zone, error) {
+func ResolveZone(cmd *cobra.Command, client *state.Client) (*poweradmin.Zone, error) {
 	name, _ := cmd.Flags().GetString("name")
 	idStr, _ := cmd.Flags().GetString("id")
 
@@ -118,7 +118,7 @@ func ResolveZone(cmd *cobra.Command, client *poweradmin.Client) (*poweradmin.Zon
 }
 
 // ResolveUser returns a User identified by --name or --id flag.
-func ResolveUser(cmd *cobra.Command, client *poweradmin.Client) (*poweradmin.User, error) {
+func ResolveUser(cmd *cobra.Command, client *state.Client) (*poweradmin.User, error) {
 	name, _ := cmd.Flags().GetString("name")
 	idStr, _ := cmd.Flags().GetString("id")
 
@@ -148,7 +148,7 @@ func ResolveUser(cmd *cobra.Command, client *poweradmin.Client) (*poweradmin.Use
 }
 
 // ResolveGroup returns a Group identified by --name or --id flag.
-func ResolveGroup(cmd *cobra.Command, client *poweradmin.Client) (*poweradmin.Group, error) {
+func ResolveGroup(cmd *cobra.Command, client *state.Client) (*poweradmin.Group, error) {
 	name, _ := cmd.Flags().GetString("name")
 	idStr, _ := cmd.Flags().GetString("id")
 
@@ -178,7 +178,7 @@ func ResolveGroup(cmd *cobra.Command, client *poweradmin.Client) (*poweradmin.Gr
 }
 
 // ResolveZoneID returns the numeric zone ID from --zone-name or --zone-id flag.
-func ResolveZoneID(cmd *cobra.Command, client *poweradmin.Client) (int, error) {
+func ResolveZoneID(cmd *cobra.Command, client *state.Client) (int, error) {
 	zoneName, _ := cmd.Flags().GetString("zone-name")
 	zoneIDStr, _ := cmd.Flags().GetString("zone-id")
 

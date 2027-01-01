@@ -5,13 +5,14 @@ package zones
 import (
 	"bufio"
 	"fmt"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
 
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/base"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -86,8 +87,13 @@ func NewImportCmd(s *state.State) *cobra.Command {
 
 			// Resolve or create the zone.
 			var zoneID int
-			zone, _, err := client.Zone.GetByName(cmd.Context(), zoneName)
+			zone, resp, err := client.Zone.GetByName(cmd.Context(), zoneName)
 			if err != nil {
+				// GetByName synthesizes a not-found error after a successful
+				// list. A real HTTP 404 may indicate a missing API route.
+				if !poweradmin.IsNotFound(err) || resp == nil || resp.Response == nil || resp.StatusCode != http.StatusOK {
+					return fmt.Errorf("failed to look up zone %s: %w", zoneName, err)
+				}
 				if !createZone {
 					return fmt.Errorf("zone %s not found — use --create-zone to create it", zoneName)
 				}
