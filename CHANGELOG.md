@@ -1,5 +1,13 @@
 # Changelog
 
+## [v3.8.0](https://github.com/contentways/poweradmin-cli/releases/tag/v3.8.0)
+
+### Features
+
+- adopt SDK v5 and add list options, record comments, PTR and zone results
+- **records**: manage bulk operations and versioned RRsets
+- **api-keys**: manage credentials, scopes and dedicated permission templates
+
 ## [v3.7.0](https://github.com/contentways/poweradmin-cli/releases/tag/v3.7.0)
 
 ### Features
