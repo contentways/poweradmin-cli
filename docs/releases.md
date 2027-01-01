@@ -32,7 +32,10 @@ archives and the Trivy-generated `sbom.spdx.json`.
    the archives once. It downloads the draft assets and verifies their checksums
    and signature before publishing on GitHub.
 4. In parallel, BuildKit packages both Linux binaries with SPDX and provenance
-   attestations. Docker Hub and GHCR publish independently and sign
+   attestations. Before upload, the build checks that each platform has an
+   SPDX and a SLSA statement with a subject matching its manifest digest.
+   Both registries share the same index and Docker Hub package name in the
+   statements. Docker Hub and GHCR publish independently and sign
    the OCI index by digest. Only the highest stable tag can update `latest`.
 
 Docker Hub uses `DOCKER_USERNAME` and `DOCKER_PASSWORD` (an access token).
@@ -62,6 +65,12 @@ offline. Run `scripts/release/check-go.sh` to compare the version in `go.mod`
 with the latest supported patch in the same Go series.
 
 ## Recover a failed job
+
+After signing, the registry job verifies the signature against the exact
+digest and workflow identity. If Cosign reports that no signature is visible
+yet, the job waits 2, 4, 8, 16 and 32 seconds between checks. It signs once
+per attempt and only promotes `latest` after verification succeeds.
+Other verification errors stop publication immediately.
 
 Check the Release run summary for each destination. After correcting the cause,
 use **Re-run failed jobs** while the original artifacts are available. This
