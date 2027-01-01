@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 env:
   GOTOOLCHAIN: local
 
@@ -13,23 +16,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
 
       - name: Install GoReleaser
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
+          version: v2.20.7
           install-only: true
 
       - name: Run GoReleaser snapshot
         run: goreleaser release --clean --snapshot --skip=sign
 
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Test release scripts and preview the multi-platform image
+        run: |
+          scripts/release/test.sh
+          VERSION=snapshot scripts/release/image.sh dist "$RUNNER_TEMP/image.tar"
+      - uses: ./.github/actions/scan-image
+        with:
+          archive: ${{ runner.temp }}/image.tar
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Preview Binaries
           path: dist/poweradmin-cli_*/poweradmin*

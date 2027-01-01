@@ -1,64 +1,194 @@
 name: Release
+
 on:
   push:
-    tags:
-      - "v*.*.*"
+    tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to release"
+        description: Existing version tag (also select this tag under Run workflow)
         required: true
+        type: string
+
+# Serialize retries for a tag without cancelling a publication in progress.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 env:
   GOTOOLCHAIN: local
+  IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/release.yml@${{ github.ref }}
+  ISSUER: https://token.actions.githubusercontent.com
 
 jobs:
-  release:
+  binaries:
+    if: github.repository == 'contentways/poweradmin-cli'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release tag and source
+        env:
+          REQUESTED: ${{ inputs.tag || github.ref_name }}
+        run: |
+          source scripts/release/version.sh
+          [[ "$GITHUB_REF_TYPE" == tag ]]
+          valid_tag "$REQUESTED"
+          [[ "$REQUESTED" == "$GITHUB_REF_NAME" ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.7
+          install-only: true
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.77.0
+      - name: Test and package all six targets without publishing
+        run: |
+          go mod verify
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+          go test -race ./...
+          goreleaser release --clean --skip=publish
+          git diff --exit-code
+          scripts/release/assets.sh
+      - name: Scan all six binaries before publication
+        run: |
+          mkdir -p reports
+          trivy rootfs --scanners vuln --format json --output reports/binaries.json dist
+          jq -e '[.Results[] | select(.Type == "gobinary")] | length == 6' reports/binaries.json
+          scripts/release/report.sh reports/binaries.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && hashFiles('reports/binaries.json') != ''
+        with:
+          name: binary-security
+          path: reports/
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives
+          path: assets/
+          if-no-files-found: error
+          overwrite: true
+
+  github:
+    needs: binaries
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
+      attestations: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          go-version-file: go.mod
-
-      - name: Install cosign
-        uses: sigstore/cosign-installer@v3
-
-      - name: Install GoReleaser
-        uses: goreleaser/goreleaser-action@v6
+          name: archives
+          path: assets
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          install-only: true
+          cosign-release: v3.1.7
+      - name: Sign release checksums
+        run: cosign sign-blob --yes --bundle assets/checksums.sigstore.json assets/checksums.txt
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: assets/checksums.txt
+          create-storage-record: false
+      - name: Verify the draft before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release/github.sh
 
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
+  image:
+    needs: binaries
+    permissions:
+      contents: read
+      security-events: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archives
+          path: assets
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build both platforms
+        run: VERSION="${GITHUB_REF_NAME#v}" scripts/release/image.sh assets image.tar
+      - uses: ./.github/actions/scan-image
+        with:
+          archive: image.tar
+          category: release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: image.tar
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+
+  dockerhub:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - uses: ./.github/actions/publish-image
         with:
-          driver: docker-container
+          image: docker.io/contentwaysorg/poweradmin-cli
 
-      - name: Run GoReleaser
-        run: goreleaser release --clean
+  ghcr:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: ./.github/actions/publish-image
+        with:
+          image: ghcr.io/contentways/poweradmin-cli
+
+  summary:
+    needs: [binaries, github, image, dockerhub, ghcr]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Report all publication results
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_CURRENT_TAG: ${{ github.event.inputs.tag || github.ref_name }}
-
-      - name: Sign Docker image with cosign
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          IMAGE_TAG=${{ github.event.inputs.tag || github.ref_name }}
-          # GoReleaser pushes images without the 'v' prefix
-          IMAGE_TAG=${IMAGE_TAG#v}
-          cosign sign --yes \
-            contentwaysorg/poweradmin-cli:${IMAGE_TAG} \
-            contentwaysorg/poweradmin-cli:latest
+          {
+            echo "## Release $GITHUB_REF_NAME"
+            echo '| Job | Result |'
+            echo '| --- | --- |'
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$RESULTS"
+          } >> "$GITHUB_STEP_SUMMARY"
