@@ -4,10 +4,16 @@ package cli_test
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/contentways/poweradmin-cli/v3/internal/cli"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func TestNewRootCommand(t *testing.T) {
@@ -124,5 +130,37 @@ func TestRootCommandNoFlagsPreservesState(t *testing.T) {
 	}
 	if s.Verbose {
 		t.Error("expected Verbose to remain false")
+	}
+}
+
+// Exercise flag resolution and error propagation through the real SDK.
+func TestListCommandUsesFlagCredentials(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v2/zones" || r.Header.Get("Authorization") != "Bearer flag-token" {
+			t.Error("expected SDK v5 request with the command-line token")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, `{"success":false,"message":"access denied","data":{"secret":"private diagnostic"}}`)
+	}))
+	defer server.Close()
+
+	cmd := cli.NewRootCommand(state.New("invalid", "config-token"))
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs([]string{"zones", "list", "--url", server.URL, "--api-key", "flag-token", "-o", "json"})
+	err := cmd.Execute()
+	var apiErr *poweradmin.APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected wrapped HTTP 403, got %v", err)
+	}
+	if stdout.Len() != 0 || !strings.Contains(stderr.String(), "access denied") {
+		t.Fatalf("expected an error on stderr only, got %q and %q", stdout.String(), stderr.String())
+	}
+	for _, secret := range []string{"private diagnostic", "flag-token", "config-token"} {
+		if strings.Contains(stderr.String(), secret) {
+			t.Error("sensitive data in CLI error")
+		}
 	}
 }

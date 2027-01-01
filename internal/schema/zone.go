@@ -6,7 +6,7 @@
 // with snake_case keys, omitted empty fields and a consistent structure.
 package schema
 
-import "github.com/contentways/poweradmin-go/v4/poweradmin"
+import "github.com/contentways/poweradmin-go/v5/poweradmin"
 
 // Zone is the CLI output schema for a DNS zone.
 type Zone struct {

@@ -130,14 +130,16 @@ source ~/.bash_completion.d/poweradmin
 The `--verbose` (`-v`) flag logs each HTTP request to stderr — method,
 path, status code, and duration — useful for debugging connection issues
 or unexpected API responses without affecting stdout, so it's safe to
-combine with scripting and piping.
+combine with scripting and piping. Unreleased builds omit query strings
+from debug logs and mask transport errors for filtered requests. Avoid
+putting confidential values in shell history or shared logs.
 
 ```bash
 poweradmin --verbose zones list
 ```
 
 ```
-[poweradmin] GET zones?page=1&per_page=100 -> 200 (126ms)
+[poweradmin] GET zones -> 200 (126ms)
 ID    NAME                 TYPE
 ...
 ```
@@ -179,7 +181,38 @@ poweradmin zones delete --name example.com --dry-run
 poweradmin zones delete --interactive --dry-run
 ```
 
+### Search, sorting and pagination (unreleased)
+
+The development branch uses the v5 SDK. The following options for `zones`,
+`records`, `users`, `groups` and `permission-templates` are available when
+building from source. Check each command's `list --help` for sort fields.
+
+```bash
+poweradmin zones list --query example --sort name --order desc --page 2 --per-page 25
+poweradmin records list --zone-name example.com --type A --content-filter 192.0.2.
+poweradmin users list --active=false --per-page 10
+poweradmin permission-templates list --type group --sort name
+```
+
+Omit both paging flags to fetch all results. Either flag selects a single
+page, defaulting to page 1 and 100 items per page. Structured output reports
+the number of returned items. To preserve lexical ordering, the CLI fetches all matches before paging
+when sorting zones by name, users by username, full name or email, or
+records by name or content. Zone type, case-sensitive zone name and user
+activity filters also run before paging.
+
+The CLI checks returned rows against `--query`. If an older server ignores
+the search, full lists are filtered locally. A server page with nonmatching
+rows or inconsistent pagination fails. Omit both paging flags to request
+a full list in that case. Older servers may ignore sorting on server pages.
+
 ### Zones
+
+**Unreleased**. Zone creation can return signing results and records
+shadowed in the parent zone. Check stderr for warnings or use JSON or YAML
+for details. Signing runs before additional `--nameserver` records are
+created. A signing failure leaves the zone in place. If adding a nameserver
+fails, the command exits with an error that identifies the existing zone.
 
 ```bash
 # List all zones
@@ -199,6 +232,9 @@ poweradmin zones get --id 42 -o json
 poweradmin zones create example.com
 poweradmin zones create example.com \
   --nameserver ns1.example.com,ns2.example.com,ns3.example.com
+
+# Unreleased: use a template that supplies NS records before signing
+poweradmin zones create example.org --template-id 3 --enable-dnssec -o json
 
 # Create a zone interactively
 poweradmin zones create --interactive
@@ -268,6 +304,25 @@ poweradmin zones dnssec rectify --name example.com
 ```
 
 ### Records
+
+**Unreleased**. Use `--comment` to store a DNS record comment on a supporting
+server. On PowerDNS API backends the comment is shared by the RRSet.
+Omit the flag on update to preserve the comment, or pass `--comment=''` to
+clear it. Use `-o full`, JSON or YAML to see comments in a list.
+
+```bash
+poweradmin records create --zone-name example.com --name www.example.com \
+  --type A --content 192.0.2.10 --comment "Web server" --create-ptr
+poweradmin records list --zone-name example.com --comment-filter Web -o full
+poweradmin records update --zone-name example.com --id "$RECORD_ID" \
+  --content 192.0.2.11 --update-ptr --comment=''
+```
+
+PTR operations require an A or AAAA record and access to the reverse zone.
+A warning on stderr can indicate a successful forward write with an
+unconfirmed PTR or comment. A missing comment field cannot confirm a
+removal. If the server accepts a write but returns no usable record ID, the
+CLI exits with an error. Check the stored record before retrying.
 
 ```bash
 # List all records in a zone

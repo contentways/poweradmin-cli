@@ -11,7 +11,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/base"
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -107,7 +107,7 @@ Poweradmin refuses to delete a user who still owns zones. Use --transfer-to
 
 // runInteractiveDelete lists all users, lets the user pick zero or more via
 // a multi-select prompt, then hands off to deleteSelectedUsers.
-func runInteractiveDelete(cmd *cobra.Command, client *poweradmin.Client, opts poweradmin.UserDeleteOpts, dryRun bool) error {
+func runInteractiveDelete(cmd *cobra.Command, client *state.Client, opts poweradmin.UserDeleteOpts, dryRun bool) error {
 	usrs, err := client.User.All(cmd.Context())
 	if err != nil {
 		return fmt.Errorf("failed to list users: %w", err)
@@ -140,7 +140,7 @@ func runInteractiveDelete(cmd *cobra.Command, client *poweradmin.Client, opts po
 
 // resolveDeleteOpts turns the --transfer-to flag (username or numeric ID)
 // into UserDeleteOpts.
-func resolveDeleteOpts(cmd *cobra.Command, client *poweradmin.Client) (poweradmin.UserDeleteOpts, error) {
+func resolveDeleteOpts(cmd *cobra.Command, client *state.Client) (poweradmin.UserDeleteOpts, error) {
 	target, _ := cmd.Flags().GetString("transfer-to")
 	if target == "" {
 		return poweradmin.UserDeleteOpts{}, nil
@@ -169,7 +169,7 @@ func transferSuffix(n int) string {
 // Split out from runInteractiveDelete so the deletion/confirmation/
 // error-collection logic can be exercised directly in tests without going
 // through the multi-select prompt.
-func deleteSelectedUsers(cmd *cobra.Command, client *poweradmin.Client, selected []*poweradmin.User, opts poweradmin.UserDeleteOpts, dryRun bool) error {
+func deleteSelectedUsers(cmd *cobra.Command, client *state.Client, selected []*poweradmin.User, opts poweradmin.UserDeleteOpts, dryRun bool) error {
 	if len(selected) == 0 {
 		fmt.Fprintln(cmd.OutOrStdout(), "no users selected, nothing to do")
 		return nil

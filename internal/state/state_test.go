@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
 )
 
 func TestNew(t *testing.T) {
@@ -43,7 +42,7 @@ func TestFromContextEmpty(t *testing.T) {
 
 func TestClientWithMockClient(t *testing.T) {
 	s := &state.State{
-		MockClient: &poweradmin.Client{},
+		MockClient: &state.Client{},
 	}
 
 	client, err := s.Client()

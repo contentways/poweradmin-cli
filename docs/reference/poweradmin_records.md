@@ -4,7 +4,7 @@ Manage DNS records
 
 ### Synopsis
 
-Manage DNS records in Poweradmin — list, create and delete records.
+Manage DNS records in Poweradmin.
 
 ### Options
 

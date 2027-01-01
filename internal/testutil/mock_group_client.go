@@ -5,26 +5,28 @@ package testutil
 import (
 	"context"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
-// MockGroupClient implements poweradmin.IGroupClient for testing.
+// MockGroupClient implements state.GroupClient for testing.
 // Each method can be overridden by setting the corresponding function field.
 // Unset fields return zero values and no error by default.
 type MockGroupClient struct {
-	GetByNameFn    func(ctx context.Context, name string) (*poweradmin.Group, *poweradmin.Response, error)
-	GetByIDFn      func(ctx context.Context, id int) (*poweradmin.Group, *poweradmin.Response, error)
-	ListFn         func(ctx context.Context, opts poweradmin.ListOpts) ([]*poweradmin.Group, *poweradmin.Response, error)
-	AllFn          func(ctx context.Context) ([]*poweradmin.Group, error)
-	CreateFn       func(ctx context.Context, opts poweradmin.GroupCreateOpts) (int, *poweradmin.Response, error)
-	UpdateFn       func(ctx context.Context, id int, opts poweradmin.GroupUpdateOpts) (*poweradmin.Group, *poweradmin.Response, error)
-	DeleteFn       func(ctx context.Context, id int) (*poweradmin.Response, error)
-	MembersFn      func(ctx context.Context, id int) ([]*poweradmin.GroupMember, *poweradmin.Response, error)
-	AddMemberFn    func(ctx context.Context, groupID, userID int) (*poweradmin.Response, error)
-	RemoveMemberFn func(ctx context.Context, groupID, userID int) (*poweradmin.Response, error)
-	ZonesFn        func(ctx context.Context, id int) ([]*poweradmin.GroupZone, *poweradmin.Response, error)
-	AddZoneFn      func(ctx context.Context, groupID, zoneID int) (*poweradmin.Response, error)
-	RemoveZoneFn   func(ctx context.Context, groupID, zoneID int) (*poweradmin.Response, error)
+	GetByNameFn       func(ctx context.Context, name string) (*poweradmin.Group, *poweradmin.Response, error)
+	GetByIDFn         func(ctx context.Context, id int) (*poweradmin.Group, *poweradmin.Response, error)
+	ListFn            func(ctx context.Context, opts poweradmin.ListOpts) ([]*poweradmin.Group, *poweradmin.Response, error)
+	AllFn             func(ctx context.Context) ([]*poweradmin.Group, error)
+	CreateFn          func(ctx context.Context, opts poweradmin.GroupCreateOpts) (int, *poweradmin.Response, error)
+	UpdateFn          func(ctx context.Context, id int, opts poweradmin.GroupUpdateOpts) (*poweradmin.Group, *poweradmin.Response, error)
+	DeleteFn          func(ctx context.Context, id int) (*poweradmin.Response, error)
+	MembersFn         func(ctx context.Context, id int) ([]*poweradmin.GroupMember, *poweradmin.Response, error)
+	AddMemberFn       func(ctx context.Context, groupID, userID int) (*poweradmin.Response, error)
+	RemoveMemberFn    func(ctx context.Context, groupID, userID int) (*poweradmin.Response, error)
+	ZonesFn           func(ctx context.Context, id int) ([]*poweradmin.GroupZone, *poweradmin.Response, error)
+	AddZoneFn         func(ctx context.Context, groupID, zoneID int) (*poweradmin.Response, error)
+	RemoveZoneFn      func(ctx context.Context, groupID, zoneID int) (*poweradmin.Response, error)
+	ListWithOptionsFn func(ctx context.Context, opts poweradmin.ListOptions) ([]*poweradmin.Group, *poweradmin.Response, error)
+	AllWithOptionsFn  func(ctx context.Context, opts poweradmin.ListOptions) ([]*poweradmin.Group, error)
 }
 
 func (m *MockGroupClient) GetByName(ctx context.Context, name string) (*poweradmin.Group, *poweradmin.Response, error) {
@@ -116,4 +118,18 @@ func (m *MockGroupClient) RemoveZone(ctx context.Context, groupID, zoneID int) (
 		return m.RemoveZoneFn(ctx, groupID, zoneID)
 	}
 	return nil, nil
+}
+
+func (m *MockGroupClient) ListWithOptions(ctx context.Context, opts poweradmin.ListOptions) ([]*poweradmin.Group, *poweradmin.Response, error) {
+	if m.ListWithOptionsFn != nil {
+		return m.ListWithOptionsFn(ctx, opts)
+	}
+	return nil, nil, nil
+}
+
+func (m *MockGroupClient) AllWithOptions(ctx context.Context, opts poweradmin.ListOptions) ([]*poweradmin.Group, error) {
+	if m.AllWithOptionsFn != nil {
+		return m.AllWithOptionsFn(ctx, opts)
+	}
+	return m.All(ctx)
 }

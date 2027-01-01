@@ -11,7 +11,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/base"
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -109,7 +109,7 @@ func NewDeleteCmd(s *state.State) *cobra.Command {
 
 // runInteractiveDelete lists all zones, lets the user pick zero or more via
 // a multi-select prompt, then hands off to deleteSelectedZones.
-func runInteractiveDelete(cmd *cobra.Command, client *poweradmin.Client, dryRun bool) error {
+func runInteractiveDelete(cmd *cobra.Command, client *state.Client, dryRun bool) error {
 	zones, err := client.Zone.All(cmd.Context())
 	if err != nil {
 		return fmt.Errorf("failed to list zones: %w", err)
@@ -147,7 +147,7 @@ func runInteractiveDelete(cmd *cobra.Command, client *poweradmin.Client, dryRun 
 // Split out from runInteractiveDelete so the deletion/confirmation/
 // error-collection logic can be exercised directly in tests without going
 // through the multi-select prompt.
-func deleteSelectedZones(cmd *cobra.Command, client *poweradmin.Client, selected []*poweradmin.Zone, dryRun bool) error {
+func deleteSelectedZones(cmd *cobra.Command, client *state.Client, selected []*poweradmin.Zone, dryRun bool) error {
 	if len(selected) == 0 {
 		fmt.Fprintln(cmd.OutOrStdout(), "no zones selected, nothing to do")
 		return nil

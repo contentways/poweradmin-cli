@@ -5,19 +5,21 @@ package testutil
 import (
 	"context"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
-// MockPermissionTemplateClient implements poweradmin.IPermissionTemplateClient for testing.
+// MockPermissionTemplateClient implements state.PermissionTemplateClient for testing.
 // Each method can be overridden by setting the corresponding function field.
 // Unset fields return zero values and no error by default.
 type MockPermissionTemplateClient struct {
-	GetByNameFn func(ctx context.Context, name string) (*poweradmin.PermissionTemplate, *poweradmin.Response, error)
-	GetByIDFn   func(ctx context.Context, id int) (*poweradmin.PermissionTemplate, *poweradmin.Response, error)
-	ListFn      func(ctx context.Context) ([]*poweradmin.PermissionTemplate, *poweradmin.Response, error)
-	CreateFn    func(ctx context.Context, opts poweradmin.PermissionTemplateOpts) (*poweradmin.PermissionTemplate, *poweradmin.Response, error)
-	UpdateFn    func(ctx context.Context, id int, opts poweradmin.PermissionTemplateOpts) (*poweradmin.PermissionTemplate, *poweradmin.Response, error)
-	DeleteFn    func(ctx context.Context, id int) (*poweradmin.Response, error)
+	GetByNameFn       func(ctx context.Context, name string) (*poweradmin.PermissionTemplate, *poweradmin.Response, error)
+	GetByIDFn         func(ctx context.Context, id int) (*poweradmin.PermissionTemplate, *poweradmin.Response, error)
+	ListFn            func(ctx context.Context) ([]*poweradmin.PermissionTemplate, *poweradmin.Response, error)
+	CreateFn          func(ctx context.Context, opts poweradmin.PermissionTemplateOpts) (*poweradmin.PermissionTemplate, *poweradmin.Response, error)
+	UpdateFn          func(ctx context.Context, id int, opts poweradmin.PermissionTemplateOpts) (*poweradmin.PermissionTemplate, *poweradmin.Response, error)
+	DeleteFn          func(ctx context.Context, id int) (*poweradmin.Response, error)
+	ListWithOptionsFn func(ctx context.Context, opts poweradmin.PermissionTemplateListOptions) ([]*poweradmin.PermissionTemplate, *poweradmin.Response, error)
+	AllWithOptionsFn  func(ctx context.Context, opts poweradmin.PermissionTemplateListOptions) ([]*poweradmin.PermissionTemplate, error)
 }
 
 func (m *MockPermissionTemplateClient) GetByName(ctx context.Context, name string) (*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
@@ -60,4 +62,19 @@ func (m *MockPermissionTemplateClient) Delete(ctx context.Context, id int) (*pow
 		return m.DeleteFn(ctx, id)
 	}
 	return nil, nil
+}
+
+func (m *MockPermissionTemplateClient) ListWithOptions(ctx context.Context, opts poweradmin.PermissionTemplateListOptions) ([]*poweradmin.PermissionTemplate, *poweradmin.Response, error) {
+	if m.ListWithOptionsFn != nil {
+		return m.ListWithOptionsFn(ctx, opts)
+	}
+	return nil, nil, nil
+}
+
+func (m *MockPermissionTemplateClient) AllWithOptions(ctx context.Context, opts poweradmin.PermissionTemplateListOptions) ([]*poweradmin.PermissionTemplate, error) {
+	if m.AllWithOptionsFn != nil {
+		return m.AllWithOptionsFn(ctx, opts)
+	}
+	items, _, err := m.List(ctx)
+	return items, err
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package schema
 
-import "github.com/contentways/poweradmin-go/v4/poweradmin"
+import "github.com/contentways/poweradmin-go/v5/poweradmin"
 
 // User is the CLI output schema for a Poweradmin user.
 type User struct {

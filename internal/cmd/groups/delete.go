@@ -10,7 +10,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/base"
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -94,7 +94,7 @@ func NewDeleteCmd(s *state.State) *cobra.Command {
 
 // runInteractiveDelete lists all groups, lets the user pick zero or more via
 // a multi-select prompt, then hands off to deleteSelectedGroups.
-func runInteractiveDelete(cmd *cobra.Command, client *poweradmin.Client, dryRun bool) error {
+func runInteractiveDelete(cmd *cobra.Command, client *state.Client, dryRun bool) error {
 	grps, err := client.Group.All(cmd.Context())
 	if err != nil {
 		return fmt.Errorf("failed to list groups: %w", err)
@@ -132,7 +132,7 @@ func runInteractiveDelete(cmd *cobra.Command, client *poweradmin.Client, dryRun 
 // the end. Split out from runInteractiveDelete so the deletion/
 // confirmation/error-collection logic can be exercised directly in tests
 // without going through the multi-select prompt.
-func deleteSelectedGroups(cmd *cobra.Command, client *poweradmin.Client, selected []*poweradmin.Group, dryRun bool) error {
+func deleteSelectedGroups(cmd *cobra.Command, client *state.Client, selected []*poweradmin.Group, dryRun bool) error {
 	if len(selected) == 0 {
 		fmt.Fprintln(cmd.OutOrStdout(), "no groups selected, nothing to do")
 		return nil

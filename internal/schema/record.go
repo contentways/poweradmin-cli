@@ -5,7 +5,7 @@ package schema
 import (
 	"strings"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 // Record is the CLI output schema for a DNS record.
@@ -17,8 +17,10 @@ type Record struct {
 	TTL     int    `json:"ttl" yaml:"ttl"`
 	// Priority is set for record types that carry one (see HasPriority),
 	// including a priority of 0, and omitted for all other types.
-	Priority *int `json:"priority,omitempty" yaml:"priority,omitempty"`
-	Disabled bool `json:"disabled,omitempty" yaml:"disabled,omitempty"`
+	Priority   *int    `json:"priority,omitempty" yaml:"priority,omitempty"`
+	Comment    *string `json:"comment,omitempty" yaml:"comment,omitempty"`
+	PTRUpdated *bool   `json:"ptr_updated,omitempty" yaml:"ptr_updated,omitempty"`
+	Disabled   bool    `json:"disabled,omitempty" yaml:"disabled,omitempty"`
 }
 
 // HasPriority reports whether records of the given type carry a priority
@@ -64,6 +66,22 @@ func RecordListFromSDK(records []*poweradmin.Record) RecordList {
 	out := make([]Record, len(records))
 	for i, r := range records {
 		out[i] = RecordFromSDK(r)
+	}
+	return RecordList{Records: out, Count: len(out)}
+}
+
+// RecordWithCommentFromSDK includes the stored comment when the server returns one.
+func RecordWithCommentFromSDK(r *poweradmin.RecordWithComment) Record {
+	record := RecordFromSDK(&r.Record)
+	record.Comment = r.Comment
+	return record
+}
+
+// RecordListWithCommentsFromSDK preserves the existing record list envelope.
+func RecordListWithCommentsFromSDK(records []*poweradmin.RecordWithComment) RecordList {
+	out := make([]Record, len(records))
+	for i, r := range records {
+		out[i] = RecordWithCommentFromSDK(r)
 	}
 	return RecordList{Records: out, Count: len(out)}
 }

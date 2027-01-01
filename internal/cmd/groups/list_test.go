@@ -10,7 +10,7 @@ import (
 
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/groups"
 	"github.com/contentways/poweradmin-cli/v3/internal/testutil"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func TestGroupsList(t *testing.T) {
@@ -62,5 +62,23 @@ func TestGroupsListError(t *testing.T) {
 	err := fx.Run(groups.NewListCmd(nil), []string{})
 	if err == nil {
 		t.Fatal("expected error, got nil")
+	}
+}
+
+func TestGroupsListPage(t *testing.T) {
+	mock := &testutil.MockGroupClient{
+		ListWithOptionsFn: func(ctx context.Context, opts poweradmin.ListOptions) ([]*poweradmin.Group, *poweradmin.Response, error) {
+			if opts != (poweradmin.ListOptions{Query: "admin", Sort: "member_count:desc", Page: 1, PerPage: 2}) {
+				t.Fatalf("options %+v", opts)
+			}
+			resp := &poweradmin.Response{}
+			resp.Meta.Pagination = &poweradmin.Pagination{Page: 1, PerPage: 2, Total: 1, LastPage: 1}
+			return []*poweradmin.Group{{Name: "Administrators"}}, resp, nil
+		},
+	}
+	fx := testutil.NewFixtureWithAllMocks(t, nil, nil, nil, mock, nil)
+	err := fx.Run(groups.NewListCmd(nil), []string{"--per-page=2", "--sort=member_count", "--order=desc", "--query=admin"})
+	if err != nil || !strings.Contains(fx.Stdout.String(), "Administrators") {
+		t.Fatalf("error %v, output %q", err, fx.Stdout.String())
 	}
 }

@@ -13,7 +13,9 @@ poweradmin records create [flags]
 ### Options
 
 ```
+      --comment string     Store a record comment (shared by the RRSet on API backends)
       --content string     Record content (e.g. 1.2.3.4 for A records)
+      --create-ptr         Create a matching PTR for an A or AAAA record
   -h, --help               help for create
   -i, --interactive        Prompt interactively for missing values (feature preview)
       --name string        Record name (e.g. www.example.com)

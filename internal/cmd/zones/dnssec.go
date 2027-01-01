@@ -9,7 +9,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/schema"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -42,7 +42,7 @@ func addZoneFlags(cmd *cobra.Command, s *state.State) {
 }
 
 // resolveDNSSECZone checks the zone flags, creates the client and resolves the zone.
-func resolveDNSSECZone(cmd *cobra.Command) (*poweradmin.Client, *poweradmin.Zone, error) {
+func resolveDNSSECZone(cmd *cobra.Command) (*state.Client, *poweradmin.Zone, error) {
 	name, _ := cmd.Flags().GetString("name")
 	idStr, _ := cmd.Flags().GetString("id")
 	if name == "" && idStr == "" {

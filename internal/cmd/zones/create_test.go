@@ -4,13 +4,16 @@ package zones_test
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/zones"
 	"github.com/contentways/poweradmin-cli/v3/internal/testutil"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func TestZonesCreate(t *testing.T) {
@@ -230,5 +233,115 @@ func TestZonesCreateInteractiveNoNameserversSkipsTTLPrompt(t *testing.T) {
 	}
 	if createdName != "example.com" {
 		t.Errorf("expected name example.com, got %q", createdName)
+	}
+}
+
+func TestZonesCreateSigningAndShadowedRecords(t *testing.T) {
+	mockZone := &testutil.MockZoneClient{
+		CreateWithResultFn: func(_ context.Context, opts poweradmin.ZoneCreateOpts) (*poweradmin.ZoneCreateResult, *poweradmin.Response, error) {
+			if !opts.EnableDNSSEC || opts.TemplateID != 7 || opts.Name != "sub.example.com" {
+				t.Fatalf("unexpected options: %+v", opts)
+			}
+			return &poweradmin.ZoneCreateResult{
+				ZoneID: 42, DNSSEC: new(poweradmin.ZoneSigningInvalidZone),
+				ShadowedRecords: &poweradmin.ShadowedRecords{
+					ParentZone: "example.com",
+					Records:    []poweradmin.ShadowedRecord{{Name: "www.sub.example.com", Type: "A"}},
+				},
+			}, nil, nil
+		},
+	}
+	fx := testutil.NewFixtureWithMocks(t, mockZone, nil)
+	if err := fx.Run(zones.NewCreateCmd(), []string{"sub.example.com", "--enable-dnssec", "--template-id", "7", "-o", "json"}); err != nil {
+		t.Fatal(err)
+	}
+	var result struct {
+		ID     int
+		DNSSEC string
+		Hidden struct {
+			Parent  string `json:"parent_zone"`
+			Records []struct{ Name, Type string }
+		} `json:"shadowed_records"`
+	}
+	if err := json.Unmarshal(fx.Stdout.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.ID != 42 || result.DNSSEC != "invalid_zone" || result.Hidden.Parent != "example.com" || len(result.Hidden.Records) != 1 ||
+		result.Hidden.Records[0].Name != "www.sub.example.com" || result.Hidden.Records[0].Type != "A" {
+		t.Errorf("unexpected output: %s", fx.Stdout)
+	}
+	for _, want := range []string{"invalid_zone", "www.sub.example.com"} {
+		if !strings.Contains(fx.Stderr.String(), want) {
+			t.Errorf("missing warning for %q: %s", want, fx.Stderr)
+		}
+	}
+}
+
+func TestZonesCreateSigningOutput(t *testing.T) {
+	for _, tt := range []struct {
+		name            string
+		outcome         *poweradmin.ZoneSigningOutcome
+		args            []string
+		stdout, warning string
+	}{
+		{"signed", new(poweradmin.ZoneSigningSigned), nil, "created zone example.com (id 42)\nDNSSEC: signed\n", ""},
+		{"signed quiet", new(poweradmin.ZoneSigningSigned), []string{"-q"}, "42\n", ""},
+		{"unconfirmed quiet", nil, []string{"-q"}, "42\n", "did not report"},
+		{"unknown outcome", new(poweradmin.ZoneSigningOutcome("pending")), []string{"-q"}, "42\n", "pending"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			fx := testutil.NewFixtureWithMocks(t, &testutil.MockZoneClient{
+				CreateWithResultFn: func(_ context.Context, _ poweradmin.ZoneCreateOpts) (*poweradmin.ZoneCreateResult, *poweradmin.Response, error) {
+					return &poweradmin.ZoneCreateResult{ZoneID: 42, DNSSEC: tt.outcome}, nil, nil
+				},
+			}, nil)
+			if err := fx.Run(zones.NewCreateCmd(), append([]string{"example.com", "--enable-dnssec"}, tt.args...)); err != nil {
+				t.Fatal(err)
+			}
+			if fx.Stdout.String() != tt.stdout || !strings.Contains(fx.Stderr.String(), tt.warning) || tt.warning == "" && fx.Stderr.Len() != 0 {
+				t.Errorf("stdout %q, stderr %q", fx.Stdout, fx.Stderr)
+			}
+		})
+	}
+}
+
+func TestZonesCreateInvalidTemplate(t *testing.T) {
+	fx := testutil.NewFixtureWithMocks(t, nil, nil)
+	if err := fx.Run(zones.NewCreateCmd(), []string{"example.com", "--template-id=0"}); err == nil || !strings.Contains(err.Error(), "--template-id") {
+		t.Fatalf("expected template validation error, got %v", err)
+	}
+}
+
+func TestZonesCreatePartialFailure(t *testing.T) {
+	cause := errors.New("record rejected")
+	calls := 0
+	fx := testutil.NewFixtureWithMocks(t, &testutil.MockZoneClient{
+		CreateFn: func(context.Context, poweradmin.ZoneCreateOpts) (int, *poweradmin.Response, error) {
+			return 42, nil, nil
+		},
+	}, &testutil.MockRecordClient{
+		CreateFn: func(_ context.Context, _ int, opts poweradmin.RecordCreateOpts) (string, *poweradmin.Response, error) {
+			calls++
+			if opts.Content == "ns2.example.com" {
+				return "", nil, cause
+			}
+			return "rec-1", nil, nil
+		},
+	})
+	err := fx.Run(zones.NewCreateCmd(), []string{"example.com", "--nameserver", "ns1.example.com,ns2.example.com,ns3.example.com"})
+	if calls != 2 || !errors.Is(err, cause) || !strings.Contains(err.Error(), "created zone example.com (id 42) and 1 of 3 NS records") || !strings.Contains(err.Error(), "ns2.example.com") {
+		t.Fatalf("unexpected partial failure: %v (%d calls)", err, calls)
+	}
+}
+
+func TestZonesCreateAmbiguousResult(t *testing.T) {
+	fx := testutil.NewFixtureWithMocks(t, &testutil.MockZoneClient{
+		CreateWithResultFn: func(context.Context, poweradmin.ZoneCreateOpts) (*poweradmin.ZoneCreateResult, *poweradmin.Response, error) {
+			return nil, &poweradmin.Response{Response: &http.Response{StatusCode: http.StatusCreated}}, errors.New("malformed result")
+		},
+	}, nil)
+	err := fx.Run(zones.NewCreateCmd(), []string{"example.com", "--nameserver", "ns.example.com"})
+	if err == nil || !strings.Contains(err.Error(), "before retrying") {
+		t.Fatalf("expected ambiguous response error, got %v", err)
 	}
 }

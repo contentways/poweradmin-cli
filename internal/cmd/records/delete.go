@@ -10,7 +10,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/base"
 	"github.com/contentways/poweradmin-cli/v3/internal/output"
 	"github.com/contentways/poweradmin-cli/v3/internal/state"
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 	"github.com/spf13/cobra"
 )
 
@@ -118,7 +118,7 @@ func NewDeleteCmd(s *state.State) *cobra.Command {
 }
 
 // selectZoneName lists all zones and lets the user pick one interactively.
-func selectZoneName(cmd *cobra.Command, client *poweradmin.Client) (string, error) {
+func selectZoneName(cmd *cobra.Command, client *state.Client) (string, error) {
 	zones, err := client.Zone.All(cmd.Context())
 	if err != nil {
 		return "", fmt.Errorf("failed to list zones: %w", err)
@@ -138,8 +138,8 @@ func selectZoneName(cmd *cobra.Command, client *poweradmin.Client) (string, erro
 // runInteractiveDelete lists all records in the given zone, lets the user
 // pick zero or more via a multi-select prompt, then hands off to
 // deleteSelectedRecords.
-func runInteractiveDelete(cmd *cobra.Command, client *poweradmin.Client, zoneID int, dryRun bool) error {
-	records, _, err := client.Record.List(cmd.Context(), zoneID, poweradmin.RecordListOpts{})
+func runInteractiveDelete(cmd *cobra.Command, client *state.Client, zoneID int, dryRun bool) error {
+	records, err := client.Record.All(cmd.Context(), zoneID)
 	if err != nil {
 		return fmt.Errorf("failed to list records: %w", err)
 	}
@@ -176,7 +176,7 @@ func runInteractiveDelete(cmd *cobra.Command, client *poweradmin.Client, zoneID 
 // and returned together at the end. Split out from runInteractiveDelete so
 // the deletion/confirmation/error-collection logic can be exercised
 // directly in tests without going through the multi-select prompt.
-func deleteSelectedRecords(cmd *cobra.Command, client *poweradmin.Client, zoneID int, selected []*poweradmin.Record, dryRun bool) error {
+func deleteSelectedRecords(cmd *cobra.Command, client *state.Client, zoneID int, selected []*poweradmin.Record, dryRun bool) error {
 	if len(selected) == 0 {
 		fmt.Fprintln(cmd.OutOrStdout(), "no records selected, nothing to do")
 		return nil
