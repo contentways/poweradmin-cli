@@ -10,6 +10,7 @@ import (
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/groups"
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/permission_templates"
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/records"
+	"github.com/contentways/poweradmin-cli/v3/internal/cmd/rrsets"
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/server"
 	"github.com/contentways/poweradmin-cli/v3/internal/cmd/users"
 	cmdversion "github.com/contentways/poweradmin-cli/v3/internal/cmd/version"
@@ -73,6 +74,7 @@ func NewRootCommand(s *state.State) *cobra.Command {
 	// Register all resource subcommands.
 	root.AddCommand(zones.NewZonesCommand(s))
 	root.AddCommand(records.NewRecordsCommand(s))
+	root.AddCommand(rrsets.NewCommand(s))
 	root.AddCommand(users.NewUsersCommand(s))
 	root.AddCommand(groups.NewGroupsCommand(s))
 	root.AddCommand(cmdversion.NewVersionCmd())

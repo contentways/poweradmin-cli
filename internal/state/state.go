@@ -58,6 +58,8 @@ func (s *State) Client() (*Client, error) {
 	return &Client{
 		Zone:               &sdk.Zone,
 		Record:             &sdk.Record,
+		RecordWrites:       &sdk.Record,
+		RRSet:              sdk.RRSet.Checked(),
 		User:               &sdk.User,
 		Group:              &sdk.Group,
 		PermissionTemplate: &sdk.PermissionTemplate,

@@ -80,9 +80,15 @@ func NewDeleteCmd(s *state.State) *cobra.Command {
 				return nil
 			}
 
-			_, err = client.Record.Delete(cmd.Context(), zoneID, recordID)
+			write := client.Record.Delete
+			if cmd.Flags().Changed("if-match") {
+				tag, _ := cmd.Flags().GetString("if-match")
+				write = client.RecordWrites.IfMatch(tag).Delete
+			}
+
+			_, err = write(cmd.Context(), zoneID, recordID)
 			if err != nil {
-				return fmt.Errorf("failed to delete record: %w", err)
+				return fmt.Errorf("failed to delete record: %w", base.WriteError(err))
 			}
 
 			if base.IsQuiet(cmd) {
@@ -114,6 +120,9 @@ func NewDeleteCmd(s *state.State) *cobra.Command {
 	cmd.Flags().Bool("dry-run", false, "Show what would be deleted without making changes")
 	// Register shell completion for --name flag.
 	cmd.RegisterFlagCompletionFunc("name", base.ZoneNameCompletion(s))
+	cmd.Flags().String("if-match", "", "Require the quoted RRSet ETag from rrsets get")
+	cmd.MarkFlagsMutuallyExclusive("interactive", "if-match")
+	cmd.MarkFlagsMutuallyExclusive("dry-run", "if-match")
 	return cmd
 }
 

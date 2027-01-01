@@ -171,10 +171,10 @@ poweradmin zones delete --interactive
 
 ### Dry Run Mode
 
-All `delete` commands support a `--dry-run` flag. It lists what would be
-deleted and exits without prompting for confirmation or making any API
-calls — useful for previewing the effect of a name/ID match or an
-interactive multi-select before committing to it.
+Use `--dry-run` to preview a deletion without confirmation. Resolving names
+and interactive selections can require reads. Bulk previews and RRSet
+replacement previews send requests to the server. Read the
+[compatibility notes](docs/record-changes.md#server-support) before using them.
 
 ```bash
 poweradmin zones delete --name example.com --dry-run
@@ -184,7 +184,7 @@ poweradmin zones delete --interactive --dry-run
 ### Search, sorting and pagination (unreleased)
 
 The development branch uses the v5 SDK. The following options for `zones`,
-`records`, `users`, `groups` and `permission-templates` are available when
+`records`, `rrsets`, `users`, `groups` and `permission-templates` are available when
 building from source. Check each command's `list --help` for sort fields.
 
 ```bash
@@ -368,6 +368,17 @@ poweradmin records delete --interactive
 
 # Preview what would be deleted without making changes
 poweradmin records delete --zone-name example.com --id <record-id> --dry-run
+```
+
+### Bulk changes and record sets (unreleased)
+
+Use `records bulk` for batches and `rrsets` to manage all records with one
+owner and type. See [file formats, previews and conditional writes](docs/record-changes.md)
+for examples and server requirements.
+
+```bash
+poweradmin rrsets list --zone-name example.com --type A
+poweradmin rrsets get --zone-name example.com --name www --type A -o json
 ```
 
 ### Users

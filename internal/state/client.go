@@ -14,6 +14,8 @@ import (
 type Client struct {
 	Zone               ZoneClient
 	Record             RecordClient
+	RecordWrites       RecordWrites
+	RRSet              RRSetClient
 	User               UserClient
 	Group              GroupClient
 	PermissionTemplate PermissionTemplateClient
@@ -105,4 +107,22 @@ type DNSSECClient interface {
 // ServerClient provides the Server operations used by commands.
 type ServerClient interface {
 	Status(ctx context.Context, opts poweradmin.ServerStatusOpts) (*poweradmin.ServerStatus, *poweradmin.Response, error)
+}
+
+// RecordWrites exposes the SDK operations for Record commands.
+type RecordWrites interface {
+	BulkWithResult(ctx context.Context, zoneID int, ops []poweradmin.BulkRecordOperationWithOptions, opts poweradmin.BulkRecordsOpts) (*poweradmin.BulkRecordsReport, *poweradmin.Response, error)
+	BulkDryRun(ctx context.Context, zoneID int, ops []poweradmin.BulkRecordOperationWithOptions, opts poweradmin.BulkRecordsOpts) (*poweradmin.BulkRecordsReport, *poweradmin.Response, error)
+	IfMatch(tags ...string) poweradmin.ConditionalRecords
+}
+
+// RRSetClient exposes the SDK operations for RRSet commands.
+type RRSetClient interface {
+	Get(ctx context.Context, zoneID int, name, recordType string) (*poweradmin.RRSet, *poweradmin.Response, error)
+	ListWithOptions(ctx context.Context, zoneID int, opts poweradmin.RRSetListOptions) ([]*poweradmin.RRSet, *poweradmin.Response, error)
+	AllWithOptions(ctx context.Context, zoneID int, opts poweradmin.RRSetListOptions) ([]*poweradmin.RRSet, error)
+	DryRun(ctx context.Context, zoneID int, opts poweradmin.RRSetUpsertOpts) (*poweradmin.RRSetDryRunResult, *poweradmin.Response, error)
+	Upsert(ctx context.Context, zoneID int, opts poweradmin.RRSetUpsertOpts) (*poweradmin.Response, error)
+	Delete(ctx context.Context, zoneID int, name, recordType string) (*poweradmin.Response, error)
+	IfMatch(tags ...string) poweradmin.CheckedRRSetWrites
 }

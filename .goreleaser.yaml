@@ -38,6 +38,7 @@ archives:
     files:
       - LICENSE
       - README.md
+      - docs/record-changes.md
       - docs/reference/*.md
 
 dockers_v2:

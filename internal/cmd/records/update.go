@@ -101,9 +101,15 @@ func NewUpdateCmd(s *state.State) *cobra.Command {
 				comment = &value
 			}
 
-			record, _, err := client.Record.UpdateWithComment(cmd.Context(), zoneID, recordID, opts, comment)
+			write := client.Record.UpdateWithComment
+			if cmd.Flags().Changed("if-match") {
+				tag, _ := cmd.Flags().GetString("if-match")
+				write = client.RecordWrites.IfMatch(tag).UpdateWithComment
+			}
+
+			record, _, err := write(cmd.Context(), zoneID, recordID, opts, comment)
 			if err != nil {
-				return fmt.Errorf("failed to update record: %w", err)
+				return fmt.Errorf("failed to update record: %w", base.WriteError(err))
 			}
 
 			if comment != nil {
@@ -152,5 +158,6 @@ func NewUpdateCmd(s *state.State) *cobra.Command {
 	cmd.Flags().StringP("output", "o", "table", "Output format. One of: table|json|yaml")
 	// Register shell completion for --name flag.
 	cmd.RegisterFlagCompletionFunc("name", base.ZoneNameCompletion(s))
+	cmd.Flags().String("if-match", "", "Require the quoted RRSet ETag from rrsets get")
 	return cmd
 }

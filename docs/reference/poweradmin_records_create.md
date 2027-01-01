@@ -17,6 +17,7 @@ poweradmin records create [flags]
       --content string     Record content (e.g. 1.2.3.4 for A records)
       --create-ptr         Create a matching PTR for an A or AAAA record
   -h, --help               help for create
+      --if-match string    Require the quoted RRSet ETag from rrsets get
   -i, --interactive        Prompt interactively for missing values (feature preview)
       --name string        Record name (e.g. www.example.com)
   -o, --output string      Output format. One of: table|json|yaml (default "table")
