@@ -1,4 +1,4 @@
-# API keys (unreleased)
+# API keys (CLI v3.8.0)
 
 Use a trusted HTTPS endpoint with support for [API key management](https://github.com/poweradmin/poweradmin/pull/2091)
 and [dedicated templates](https://github.com/poweradmin/poweradmin/pull/2090).
