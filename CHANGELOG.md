@@ -1,5 +1,11 @@
 # Changelog
 
+## [v3.8.1](https://github.com/contentways/poweradmin-cli/releases/tag/v3.8.1)
+
+### Bug Fixes
+
+- **release**: build with Go 1.26.12 and verify artifacts before publication
+
 ## [v3.8.0](https://github.com/contentways/poweradmin-cli/releases/tag/v3.8.0)
 
 ### Features
