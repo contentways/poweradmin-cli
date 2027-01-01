@@ -5,12 +5,24 @@
 
 A command-line interface for managing DNS zones, records, users and groups via the [Poweradmin](https://www.poweradmin.org) REST API.
 
-Built with [poweradmin-go](https://github.com/contentways/poweradmin-go) — the Go SDK for Poweradmin.
+CLI v3.8.0 uses [poweradmin-go v5.1.0](https://github.com/contentways/poweradmin-go/releases/tag/v5.1.0).
 
 ## Requirements
 
 - Poweradmin 4.3.0+ running in API-mode (`PA_DNS_BACKEND=api`)
 - A valid Poweradmin API key
+
+## Upgrading from v3.7.0
+
+Keep your existing configuration and API key. Check `poweradmin version`
+after upgrading. The examples marked v3.8.0 require the new binary.
+Until v3.8.0 is published, use the [source build](#from-source) to try them.
+
+Check the [SDK server matrix](https://github.com/contentways/poweradmin-go/blob/v5.1.0/docs/compatibility.md#feature-availability)
+before enabling new functionality. The CLI version alone cannot establish
+server support. Poweradmin 4.5.1 can ignore stored record comments and
+bulk PTR requests. Verify preview support on every replica before using
+[bulk or RRSet previews](docs/record-changes.md#server-support).
 
 ## Installation
 
@@ -130,8 +142,8 @@ source ~/.bash_completion.d/poweradmin
 The `--verbose` (`-v`) flag logs each HTTP request to stderr — method,
 path, status code, and duration — useful for debugging connection issues
 or unexpected API responses without affecting stdout, so it's safe to
-combine with scripting and piping. Unreleased builds omit query strings
-from debug logs and mask transport errors for filtered requests. Avoid
+combine with scripting and piping. Starting with v3.8.0, the CLI omits query strings
+from debug logs and masks transport errors for filtered requests. Avoid
 putting confidential values in shell history or shared logs.
 
 ```bash
@@ -181,11 +193,10 @@ poweradmin zones delete --name example.com --dry-run
 poweradmin zones delete --interactive --dry-run
 ```
 
-### Search, sorting and pagination (unreleased)
+### Search, sorting and pagination (v3.8.0)
 
-The development branch uses the v5 SDK. The following options for `zones`,
-`records`, `rrsets`, `users`, `groups` and `permission-templates` are available when
-building from source. Check each command's `list --help` for sort fields.
+Use these options with `zones`, `records`, `rrsets`, `users`, `groups` and
+`permission-templates`. Check each command's `list --help` for sort fields.
 
 ```bash
 poweradmin zones list --query example --sort name --order desc --page 2 --per-page 25
@@ -208,7 +219,7 @@ a full list in that case. Older servers may ignore sorting on server pages.
 
 ### Zones
 
-**Unreleased**. Zone creation can return signing results and records
+**New in v3.8.0.** Zone creation can return signing results and records
 shadowed in the parent zone. Check stderr for warnings or use JSON or YAML
 for details. Signing runs before additional `--nameserver` records are
 created. A signing failure leaves the zone in place. If adding a nameserver
@@ -233,7 +244,7 @@ poweradmin zones create example.com
 poweradmin zones create example.com \
   --nameserver ns1.example.com,ns2.example.com,ns3.example.com
 
-# Unreleased: use a template that supplies NS records before signing
+# v3.8.0 supports templates that supply NS records before signing
 poweradmin zones create example.org --template-id 3 --enable-dnssec -o json
 
 # Create a zone interactively
@@ -305,7 +316,7 @@ poweradmin zones dnssec rectify --name example.com
 
 ### Records
 
-**Unreleased**. Use `--comment` to store a DNS record comment on a supporting
+**New in v3.8.0.** Use `--comment` to store a DNS record comment on a supporting
 server. On PowerDNS API backends the comment is shared by the RRSet.
 Omit the flag on update to preserve the comment, or pass `--comment=''` to
 clear it. Use `-o full`, JSON or YAML to see comments in a list.
@@ -370,7 +381,7 @@ poweradmin records delete --interactive
 poweradmin records delete --zone-name example.com --id <record-id> --dry-run
 ```
 
-### Bulk changes and record sets (unreleased)
+### Bulk changes and record sets (v3.8.0)
 
 Use `records bulk` for batches and `rrsets` to manage all records with one
 owner and type. See [file formats, previews and conditional writes](docs/record-changes.md)
@@ -381,7 +392,7 @@ poweradmin rrsets list --zone-name example.com --type A
 poweradmin rrsets get --zone-name example.com --name www --type A -o json
 ```
 
-### API keys (unreleased)
+### API keys (v3.8.0)
 
 Use `poweradmin api-keys` over HTTPS to manage credentials, inspect their
 scope and maintain dedicated permission templates. See the [API key guide](docs/api-keys.md)

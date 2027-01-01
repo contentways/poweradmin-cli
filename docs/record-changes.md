@@ -1,4 +1,4 @@
-# Bulk changes and record sets (unreleased)
+# Bulk changes and record sets (CLI v3.8.0)
 
 ## Server support
 
