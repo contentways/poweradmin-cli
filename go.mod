@@ -3,7 +3,7 @@ module github.com/contentways/poweradmin-cli/v3
 go 1.26.12
 
 require (
-	github.com/charmbracelet/huh v1.0.0
+	github.com/charmbracelet/huh v1.0.1
 	github.com/contentways/poweradmin-go/v5 v5.1.0
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/term v0.43.0
