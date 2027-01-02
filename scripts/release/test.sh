@@ -2,6 +2,7 @@
 # Offline contract tests. Replace every command that could publish anything.
 set -euo pipefail
 source scripts/release/version.sh
+scripts/release/test-homebrew.sh
 
 for tag in v0.0.0 v3.10.1 v4.0.0-rc.0 v1.2.3-beta.1 v1.0.0-alpha.2; do
   valid_tag "$tag"
@@ -55,10 +56,21 @@ MOCK
 cat >cosign <<'MOCK'
 #!/usr/bin/env bash
 echo "$*" >> calls
+if [[ $1 == verify && -n $VERIFY_ERROR ]]; then
+  attempt=$(grep -c '^verify ' calls)
+  if (( attempt <= VERIFY_FAILURES )); then
+    echo "$VERIFY_ERROR" >&2
+    exit "${VERIFY_STATUS:-10}"
+  fi
+fi
 exit "${SIGN_STATUS:-0}"
 MOCK
-chmod +x gh skopeo cosign
-for tool in gh skopeo cosign; do [[ $(command -v "$tool") == "$work/$tool" ]]; done
+cat >./sleep <<'MOCK'
+#!/usr/bin/env bash
+echo "sleep $1" >> calls
+MOCK
+chmod +x gh skopeo cosign sleep
+for tool in gh skopeo cosign sleep; do [[ $(command -v "$tool") == "$work/$tool" ]]; done
 reject() {
   if "$@" >/dev/null 2>&1; then echo "Unexpected success: $*" >&2; exit 1; fi
 }
@@ -103,6 +115,39 @@ for tag in v3.9.0 v4.0.0-rc.0; do
 done
 reject env SIGN_STATUS=1 scripts/release/publish-image.sh registry/test
 absent ':latest'
+
+# Only an absent signature gets a bounded retry. Never sign twice or promote
+# latest after a failed verification.
+: >calls
+export VERIFY_ERROR='Error: no signatures found' VERIFY_FAILURES=2
+scripts/release/publish-image.sh registry/test
+[[ $(grep -c '^sign ' calls) == 1 && $(grep -c '^verify ' calls) == 3 ]]
+[[ $(grep '^verify ' calls | sort -u | wc -l) == 1 ]]
+grep -qF 'docker://registry/test:latest' calls
+: >calls
+reject env VERIFY_FAILURES=10 scripts/release/publish-image.sh registry/test
+[[ $(grep -c '^verify ' calls) == 6 ]]
+diff -u <(printf 'sleep %s\n' 2 4 8 16 32) <(grep '^sleep ' calls)
+absent ':latest'
+: >calls
+reject env VERIFY_ERROR='Error: certificate identity mismatch' scripts/release/publish-image.sh registry/test
+reject env VERIFY_STATUS=1 scripts/release/publish-image.sh registry/test
+absent 'sleep '
+absent ':latest'
+
+# Require the payload to match the platform, even when the OCI annotation
+# alone points to the right manifest.
+statement='{"predicateType":"spdx","predicate":{"id":"test"},"subject":[{"name":"cli","digest":{"sha256":"abc"}}]}'
+subject() {
+  jq "$1" <<< "$statement" |
+    jq -e --arg type spdx --arg digest abc -f scripts/release/subject.jq >/dev/null
+}
+subject '.'
+reject subject '.subject = []'
+reject subject '.subject[0].digest.sha256 = "wrong"'
+reject subject '.subject += [{"name":"other","digest":{"sha256":"wrong"}}]'
+reject subject '.predicateType = "other"'
+reject subject 'del(.predicate)'
 
 # A missing report must fail closed. Only actionable high and critical issues
 # block publication. SARIF generation uses the unfiltered Trivy input.

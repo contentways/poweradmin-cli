@@ -32,13 +32,36 @@ archives and the Trivy-generated `sbom.spdx.json`.
    the archives once. It downloads the draft assets and verifies their checksums
    and signature before publishing on GitHub.
 4. In parallel, BuildKit packages both Linux binaries with SPDX and provenance
-   attestations. Docker Hub and GHCR publish independently and sign
+   attestations. Before upload, the build checks that each platform has an
+   SPDX and a SLSA statement with a subject matching its manifest digest.
+   Both registries share the same index and Docker Hub package name in the
+   statements. Docker Hub and GHCR publish independently and sign
    the OCI index by digest. Only the highest stable tag can update `latest`.
 
 Docker Hub uses `DOCKER_USERNAME` and `DOCKER_PASSWORD` (an access token).
 GHCR uses the job token with package write access. For the first publication,
 check package access and visibility for `ghcr.io/contentways/poweradmin-cli`.
 A public repository alone does not guarantee anonymous access to the package.
+
+## Homebrew
+
+The Homebrew job runs after GitHub publishes a stable release. It updates
+`Formula/poweradmin-cli.rb` in [contentways/homebrew-tap](https://github.com/contentways/homebrew-tap)
+independently of the container registries. It checks the downloaded manifest
+against the digest from the verified GitHub job and replaces only the four
+macOS and Linux archive URLs and SHA-256 values.
+
+Set the Actions secret `HOMEBREW_TAP_TOKEN` in `contentways/poweradmin-cli`.
+Use a fine-grained personal access token owned by an authorized maintainer
+with access to just `contentways/homebrew-tap` and **Contents: Read and write**.
+The token owner must be able to commit directly to the tap's `main` branch.
+GitHub signs the commit through `createCommitOnBranch` under that account.
+
+Pre-releases, superseded tags and identical formulas are skipped. A changed
+checksum for an existing version requires investigation. If the tap advances
+during the update, the write fails safely. Review the tap changes and re-run
+the failed job. A missing or expired token also requires only a Homebrew job
+retry after the secret is configured.
 
 ## Security checks
 
@@ -62,6 +85,12 @@ offline. Run `scripts/release/check-go.sh` to compare the version in `go.mod`
 with the latest supported patch in the same Go series.
 
 ## Recover a failed job
+
+After signing, the registry job verifies the signature against the exact
+digest and workflow identity. If Cosign reports that no signature is visible
+yet, the job waits 2, 4, 8, 16 and 32 seconds between checks. It signs once
+per attempt and only promotes `latest` after verification succeeds.
+Other verification errors stop publication immediately.
 
 Check the Release run summary for each destination. After correcting the cause,
 use **Re-run failed jobs** while the original artifacts are available. This

@@ -25,6 +25,6 @@ jobs:
         run: scripts/release/tag.sh
       - name: releaser-pleaser
         if: steps.tags.outputs.tagged != 'true'
-        uses: apricote/releaser-pleaser@a1ce9493fd3f3abe60f22c37249d257bc10081dc # v0.8.0
+        uses: apricote/releaser-pleaser@93a3e2c401320206dcd9a9b7a5bbc0850072b3c6 # v0.9.0
         with:
           token: ${{ secrets.RELEASER_PLEASER_TOKEN }}
