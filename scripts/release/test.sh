@@ -2,6 +2,7 @@
 # Offline contract tests. Replace every command that could publish anything.
 set -euo pipefail
 source scripts/release/version.sh
+scripts/release/test-homebrew.sh
 
 for tag in v0.0.0 v3.10.1 v4.0.0-rc.0 v1.2.3-beta.1 v1.0.0-alpha.2; do
   valid_tag "$tag"
