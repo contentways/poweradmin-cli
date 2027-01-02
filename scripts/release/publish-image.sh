@@ -30,7 +30,22 @@ else
 fi
 ref="$image@sha256:$digest"
 cosign sign --yes "$ref"
-cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$ref" >/dev/null
+# Registries can acknowledge a signature before it becomes readable. Retry
+# only the lookup, keeping the digest and OIDC identity fixed on every attempt.
+for delay in 2 4 8 16 32 0; do
+  if cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" \
+      "$ref" >/dev/null 2>"$error"; then
+    break
+  else
+    status=$?
+  fi
+  if [[ $status != 10 || $delay == 0 ]] || ! grep -Fxq 'Error: no signatures found' "$error"; then
+    cat "$error" >&2
+    exit "$status"
+  fi
+  echo "Signature for $ref not visible yet. Retrying in ${delay}s." >&2
+  sleep "$delay"
+done
 if is_latest; then
   publish latest
 fi

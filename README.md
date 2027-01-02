@@ -16,7 +16,6 @@ CLI v3.8.0 uses [poweradmin-go v5.1.0](https://github.com/contentways/poweradmin
 
 Keep your existing configuration and API key. Check `poweradmin version`
 after upgrading. The examples marked v3.8.0 require the new binary.
-Until v3.8.0 is published, use the [source build](#from-source) to try them.
 
 Check the [SDK server matrix](https://github.com/contentways/poweradmin-go/blob/v5.1.0/docs/compatibility.md#feature-availability)
 before enabling new functionality. The CLI version alone cannot establish
@@ -25,6 +24,18 @@ bulk PTR requests. Verify preview support on every replica before using
 [bulk or RRSet previews](docs/record-changes.md#server-support).
 
 ## Installation
+
+### Homebrew
+
+Install from the [Contentways tap](https://github.com/contentways/homebrew-tap)
+on macOS or Linux (ARM64 and x86_64).
+
+```bash
+brew install contentways/tap/poweradmin-cli
+poweradmin version
+```
+
+To upgrade, run `brew update` followed by `brew upgrade contentways/tap/poweradmin-cli`.
 
 ### From release
 
