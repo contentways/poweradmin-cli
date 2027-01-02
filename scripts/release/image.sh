@@ -14,8 +14,12 @@ for arch in amd64 arm64; do
     -C "$context/linux/$arch" poweradmin
 done
 
+# BuildKit uses the image name to populate in-toto subjects, even for local OCI exports.
 docker buildx build --platform linux/amd64,linux/arm64 \
+  --tag "docker.io/contentwaysorg/poweradmin-cli:${VERSION:?}" \
   --file Dockerfile --provenance=mode=max --sbom=true \
   --label "org.opencontainers.image.version=${VERSION:?}" \
   --label "org.opencontainers.image.revision=${GITHUB_SHA:?}" \
   --output "type=oci,dest=$output" "$context"
+
+scripts/release/verify-attestations.sh "$output"
