@@ -81,6 +81,8 @@ jobs:
 
   github:
     needs: binaries
+    outputs:
+      manifest_sha256: ${{ steps.publish.outputs.manifest_sha256 }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -105,9 +107,27 @@ jobs:
           subject-checksums: assets/checksums.txt
           create-storage-record: false
       - name: Verify the draft before publishing
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/release/github.sh
+        run: |
+          scripts/release/github.sh
+          echo "manifest_sha256=$(sha256sum assets/checksums.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  homebrew:
+    needs: github
+    if: "!contains(github.ref_name, '-')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Update the stable formula in contentways/homebrew-tap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          MANIFEST_SHA256: ${{ needs.github.outputs.manifest_sha256 }}
+        run: scripts/release/homebrew.sh
 
   image:
     needs: binaries
@@ -177,7 +197,7 @@ jobs:
           image: ghcr.io/contentways/poweradmin-cli
 
   summary:
-    needs: [binaries, github, image, dockerhub, ghcr]
+    needs: [binaries, github, homebrew, image, dockerhub, ghcr]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
